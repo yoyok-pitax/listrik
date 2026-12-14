@@ -28,7 +28,7 @@
                 box-shadow: none !important; border: none !important;
             }
             .table-wrapper { overflow: visible !important; width: 100% !important; }
-            table { width: 100% !important; table-layout: fixed !important; font-size: 9.5px !important; }
+            table { width: 100% !important; table-layout: fixed !important; font-size: 9px !important; }
             th, td { padding: 2px 3px !important; word-wrap: break-word !important; overflow: hidden !important; }
             input { border: none !important; background: transparent !important; }
             .print-bottom-layout {
@@ -43,7 +43,93 @@
 </head>
 <body class="p-2 md:p-6">
 
-    <div class="max-w-[1300px] mx-auto bg-white p-3 md:p-6 rounded-xl shadow-lg print-container">
+    <!-- ======================================================================= -->
+    <!-- TAMPILAN KHUSUS PENGONTRAK (?view=tenant&nama=...)                      -->
+    <!-- ======================================================================= -->
+    <div id="tenantPortalView" class="hidden max-w-lg mx-auto bg-white rounded-2xl shadow-xl overflow-hidden border border-slate-200 my-2 md:my-6">
+        <div class="bg-slate-900 text-white p-5">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">⚡ Portal Tagihan DBU</span>
+                <span id="tBulanBadge" class="bg-yellow-300 text-black text-xs font-extrabold px-2.5 py-0.5 rounded">-</span>
+            </div>
+            <h1 id="tNamaJudul" class="text-2xl font-extrabold mt-2">Memuat Tagihan...</h1>
+            <p class="text-xs text-slate-300 mt-0.5">Rincian tagihan listrik & biaya kebersihan kontrakan</p>
+        </div>
+
+        <div id="tLoadingBox" class="p-8 text-center text-sm text-slate-500">
+            ⏳ Mengambil data tagihan terbaru...
+        </div>
+
+        <div id="tErrorBox" class="hidden p-6 text-center space-y-3">
+            <div class="text-3xl">⚠️</div>
+            <h2 class="font-bold text-slate-800">Data Tagihan Tidak Ditemukan</h2>
+            <p id="tErrorMsg" class="text-xs text-slate-500">Pastikan link tagihan yang dibuka sudah benar atau hubungi pengelola kontrakan.</p>
+        </div>
+
+        <div id="tContentBox" class="hidden p-5 space-y-4">
+            <!-- STATUS PEMBAYARAN SAAT INI -->
+            <div id="tStatusBanner" class="p-3.5 rounded-xl border flex items-center justify-between gap-2">
+                <div>
+                    <div class="text-[11px] font-semibold uppercase tracking-wide opacity-80">Status Pembayaran</div>
+                    <div id="tStatusText" class="text-base font-extrabold mt-0.5">BELUM BAYAR</div>
+                    <div id="tStatusSub" class="text-[11px] mt-0.5 opacity-80"></div>
+                </div>
+                <div id="tStatusIcon" class="text-2xl">⏳</div>
+            </div>
+
+            <!-- RINCIAN BIAYA -->
+            <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-2 text-xs">
+                <div class="font-bold text-slate-700 border-b border-slate-200 pb-1.5 mb-2">Rincian Perhitungan</div>
+                <div class="flex justify-between">
+                    <span class="text-slate-600">Jumlah Penghuni (<span id="tOrg">0</span> orang × <span id="tPerJiwa">Rp 0</span>)</span>
+                    <span id="tListrik" class="font-semibold text-slate-800">Rp 0</span>
+                </div>
+                <div id="tRowExsouse" class="hidden flex justify-between"><span class="text-slate-600">Exhaust Fan</span><span id="tExsouse" class="font-semibold">Rp 0</span></div>
+                <div id="tRowWater" class="hidden flex justify-between"><span class="text-slate-600">Water / Pompa</span><span id="tWater" class="font-semibold">Rp 0</span></div>
+                <div id="tRowTv" class="hidden flex justify-between"><span class="text-slate-600">TV</span><span id="tTv" class="font-semibold">Rp 0</span></div>
+                <div id="tRowRice" class="hidden flex justify-between"><span class="text-slate-600">Rice Cooker</span><span id="tRice" class="font-semibold">Rp 0</span></div>
+                <div id="tRowCoolcase" class="hidden flex justify-between"><span class="text-slate-600">Kulkas / Cool Case</span><span id="tCoolcase" class="font-semibold">Rp 0</span></div>
+                <div class="flex justify-between">
+                    <span class="text-slate-600">Biaya Sampah</span>
+                    <span id="tSampah" class="font-semibold text-slate-800">Rp 0</span>
+                </div>
+                <div class="flex justify-between pt-2 border-t border-dashed border-slate-300 text-slate-500">
+                    <span>Subtotal Asli</span>
+                    <span id="tSubtotal">Rp 0</span>
+                </div>
+                <div class="flex justify-between items-center pt-2 border-t-2 border-slate-300 text-sm font-extrabold text-slate-900">
+                    <span>TOTAL TAGIHAN (Pembulatan)</span>
+                    <span id="tTotalBayar" class="text-lg text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-lg">Rp 0</span>
+                </div>
+            </div>
+
+            <!-- FORM KONFIRMASI BAYAR PENGONTRAK -->
+            <div id="tPayFormBox" class="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-3">
+                <div class="text-xs font-bold text-amber-900">Konfirmasi Pembayaran ke Pengelola</div>
+                <p class="text-[11px] text-amber-800 leading-relaxed">
+                    Setelah melakukan pembayaran (transfer atau tunai), isi catatan singkat di bawah lalu klik tombol konfirmasi agar segera dicek pengelola.
+                </p>
+                <input type="text" id="tCatatanInput" placeholder="Contoh: Transfer BCA a.n. Budi / Bayar Cash" class="w-full bg-white border border-amber-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-emerald-500">
+                <button id="tBtnKonfirmasi" onclick="submitTenantPayment()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs shadow transition">
+                    ✅ Saya Sudah Bayar (Konfirmasi)
+                </button>
+            </div>
+
+            <!-- BUKTI STRUK PLN (TRANSPARANSI) -->
+            <details class="bg-white border border-slate-200 rounded-xl p-3 text-xs">
+                <summary class="font-bold text-slate-700 cursor-pointer">🧾 Lihat Bukti Struk PLN Bulan Ini (Total: <span id="tTotalPLN">Rp 0</span>)</summary>
+                <div class="mt-3 flex justify-center">
+                    <img id="tStrukImg" src="" alt="Bukti Struk PLN" class="hidden max-h-72 rounded border border-slate-200 object-contain">
+                    <p id="tStrukEmpty" class="text-[11px] text-slate-400 py-3">Lampiran struk PLN belum diunggah pengelola.</p>
+                </div>
+            </details>
+        </div>
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- TAMPILAN ADMIN UTAMA                                                    -->
+    <!-- ======================================================================= -->
+    <div id="adminMainView" class="max-w-[1380px] mx-auto bg-white p-3 md:p-6 rounded-xl shadow-lg print-container">
         
         <!-- HEADER KONTROL (TIDAK DICETAK) -->
         <div class="no-print bg-slate-800 text-white p-3 md:p-4 rounded-lg mb-4 md:mb-6 shadow">
@@ -134,30 +220,36 @@
                 <h2 class="text-sm md:text-xl font-black uppercase tracking-wide text-black border-b-2 border-black inline-block pb-0.5">
                     TAGIHAN LISTRIK DAN BIAYA TAMBAHAN
                 </h2>
-                <div class="text-left font-bold text-xs mt-1 flex items-center gap-2">
-                    <span>BULAN :</span>
-                    <span id="displayBulan" class="bg-yellow-300 px-2 py-0.5 rounded font-black text-black">Oktober 2026</span>
+                <div class="text-left font-bold text-xs mt-1 flex items-center justify-between flex-wrap gap-2">
+                    <div class="flex items-center gap-2">
+                        <span>BULAN :</span>
+                        <span id="displayBulan" class="bg-yellow-300 px-2 py-0.5 rounded font-black text-black">Oktober 2026</span>
+                    </div>
+                    <span class="no-print text-[11px] font-normal text-slate-500">
+                        💡 Simpan ke Sheet dulu sebelum membagikan link tagihan ke pengontrak
+                    </span>
                 </div>
             </div>
 
             <!-- TABEL DENGAN SCROLL HORIZONTAL YANG AMAN DI HP -->
             <div class="table-wrapper overflow-x-auto">
-                <table class="w-full min-w-[750px] border-collapse border-2 border-black text-[11px] md:text-xs">
+                <table class="w-full min-w-[960px] border-collapse border-2 border-black text-[11px] md:text-xs">
                     <thead>
                         <tr class="bg-emerald-500 text-black font-bold text-center border-b-2 border-black">
                             <th class="border border-black p-1 w-[3%]">No</th>
-                            <th class="border border-black p-1.5 w-[16%]">NAMA</th>
-                            <th class="border border-black p-1 bg-yellow-300 w-[6%]">JML ORG</th>
-                            <th class="border border-black p-1 w-[9%]">LISTRIK</th>
-                            <th class="border border-black p-1 w-[7%]">Exsouse</th>
-                            <th class="border border-black p-1 w-[9%]">Water</th>
+                            <th class="border border-black p-1.5 w-[13%]">NAMA</th>
+                            <th class="border border-black p-1 bg-yellow-300 w-[5%]">JML ORG</th>
+                            <th class="border border-black p-1 w-[8%]">LISTRIK</th>
+                            <th class="border border-black p-1 w-[6%]">Exsouse</th>
+                            <th class="border border-black p-1 w-[7%]">Water</th>
                             <th class="border border-black p-1 w-[6%]">TV</th>
-                            <th class="border border-black p-1 w-[7%]">Rice</th>
-                            <th class="border border-black p-1 w-[8%]">COOL CASE</th>
-                            <th class="border border-black p-1 w-[8%] bg-emerald-300">SAMPAH</th>
-                            <th class="border border-black p-1 w-[11%]">TOTAL</th>
-                            <th class="border border-black p-1 w-[11%]">PEMBULATAN</th>
-                            <th class="border border-black p-1 w-[28px] no-print">✕</th>
+                            <th class="border border-black p-1 w-[6%]">Rice</th>
+                            <th class="border border-black p-1 w-[7%]">COOL CASE</th>
+                            <th class="border border-black p-1 w-[7%] bg-emerald-300">SAMPAH</th>
+                            <th class="border border-black p-1 w-[9%]">TOTAL</th>
+                            <th class="border border-black p-1 w-[9%]">PEMBULATAN</th>
+                            <th class="border border-black p-1 w-[11%] bg-sky-200 no-print">STATUS & AKSI</th>
+                            <th class="border border-black p-1 w-[26px] no-print">✕</th>
                         </tr>
                     </thead>
                     <tbody id="tableBody"></tbody>
@@ -173,12 +265,12 @@
                             <td id="sumSampah" class="border border-black p-1">Rp 0</td>
                             <td id="sumTotal" class="border border-black p-1">Rp 0</td>
                             <td id="sumPembulatan" class="border border-black p-1 bg-yellow-200">Rp 0</td>
-                            <td class="border border-black p-1 no-print"></td>
+                            <td colspan="2" class="border border-black p-1 no-print"></td>
                         </tr>
                         <tr class="font-bold text-center bg-emerald-200 border-b-2 border-black">
                             <td colspan="3" class="border border-black p-1"></td>
                             <td colspan="6" id="sumTotalPeralatan" class="border border-black p-1 text-right font-semibold">Rp 0</td>
-                            <td colspan="4" class="border border-black p-1 bg-white border-none"></td>
+                            <td colspan="5" class="border border-black p-1 bg-white border-none"></td>
                         </tr>
                     </tfoot>
                 </table>
@@ -250,25 +342,30 @@
     <script>
         // =========================================================================
         // URL WEB APP GOOGLE APPS SCRIPT ANDA
-        const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzXleUNiaq1BoGUGkOW2lgNREiL83rvDt6PjinJ2wcVv2oV3aP3Q3KTXCqSsX_4bBUhHg/exec"; // Sesuaikan URL anda
+        const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzXleUNiaq1BoGUGkOW2lgNREiL83rvDt6PjinJ2wcVv2oV3aP3Q3KTXCqSsX_4bBUhHg/exec";
         // =========================================================================
 
         const defaultData = [
-            { nama: "CASWITO", org: 1, exsouse: 0, water: 0, tv: 0, rice: 0, coolcase: 0, sampah: 15000 },
-            { nama: "Amoy/Mimin", org: 2, exsouse: 0, water: 0, tv: 0, rice: 10000, coolcase: 0, sampah: 15000 },
-            { nama: "MISRANTO", org: 1, exsouse: 0, water: 15000, tv: 10000, rice: 0, coolcase: 0, sampah: 15000 },
-            { nama: "FARUKI", org: 1, exsouse: 0, water: 15000, tv: 10000, rice: 0, coolcase: 0, sampah: 15000 },
-            { nama: "KRISTINE", org: 2, exsouse: 0, water: 0, tv: 0, rice: 0, coolcase: 0, sampah: 15000 },
-            { nama: "ANDES", org: 3, exsouse: 0, water: 0, tv: 10000, rice: 10000, coolcase: 30000, sampah: 15000 },
-            { nama: "", org: 0, exsouse: 0, water: 0, tv: 0, rice: 0, coolcase: 0, sampah: 15000 },
-            { nama: "", org: 0, exsouse: 0, water: 0, tv: 0, rice: 0, coolcase: 0, sampah: 0 }
+            { nama: "CASWITO", org: 1, exsouse: 0, water: 0, tv: 0, rice: 0, coolcase: 0, sampah: 15000, statusBayar: "belum" },
+            { nama: "Amoy/Mimin", org: 2, exsouse: 0, water: 0, tv: 0, rice: 10000, coolcase: 0, sampah: 15000, statusBayar: "belum" },
+            { nama: "MISRANTO", org: 1, exsouse: 0, water: 15000, tv: 10000, rice: 0, coolcase: 0, sampah: 15000, statusBayar: "belum" },
+            { nama: "FARUKI", org: 1, exsouse: 0, water: 15000, tv: 10000, rice: 0, coolcase: 0, sampah: 15000, statusBayar: "belum" },
+            { nama: "KRISTINE", org: 2, exsouse: 0, water: 0, tv: 0, rice: 0, coolcase: 0, sampah: 15000, statusBayar: "belum" },
+            { nama: "ANDES", org: 3, exsouse: 0, water: 0, tv: 10000, rice: 10000, coolcase: 30000, sampah: 15000, statusBayar: "belum" },
+            { nama: "", org: 0, exsouse: 0, water: 0, tv: 0, rice: 0, coolcase: 0, sampah: 15000, statusBayar: "belum" },
+            { nama: "", org: 0, exsouse: 0, water: 0, tv: 0, rice: 0, coolcase: 0, sampah: 0, statusBayar: "belum" }
         ];
 
         let tenantData = JSON.parse(JSON.stringify(defaultData));
+        let activeTenantIndex = -1;
+        let activeTenantName = "";
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const isTenantView = urlParams.get("view") === "tenant";
 
         function setCloudBadge(text, colorClass) {
             const badge = document.getElementById("cloudStatus");
-            if(badge) {
+            if (badge) {
                 badge.innerText = text;
                 badge.className = `text-[10px] md:text-[11px] font-normal px-2 py-0.5 rounded-full border ${colorClass}`;
             }
@@ -289,7 +386,7 @@
                     document.getElementById("bulanTahun").value = data.bulanTahun || "Oktober 2026";
                     document.getElementById("totalBiayaListrikPLN").value = data.totalBiayaListrikPLN || 0;
                     document.getElementById("biayaSampahPerKamar").value = data.biayaSampahPerKamar || 15000;
-                    tenantData = data.tenantData;
+                    tenantData = data.tenantData.map(r => ({ statusBayar: "belum", ...r }));
 
                     if (data.strukType) {
                         const radio = document.querySelector(`input[name="strukType"][value="${data.strukType}"]`);
@@ -309,17 +406,227 @@
                         document.getElementById("strukBank").value = data.digitalStruk.bank || "";
                     }
                     setCloudBadge("✓ Tersinkron Sheet", "bg-emerald-600/30 text-emerald-300 border-emerald-500/40");
+
+                    if (isTenantView) {
+                        renderTenantPortal(data);
+                        return;
+                    }
                 } else {
                     setCloudBadge("ℹ️ Data Baru (Kosong)", "bg-blue-600/30 text-blue-300 border-blue-500/40");
+                    if (isTenantView) {
+                        showTenantError("Belum ada data tagihan yang disimpan oleh pengelola.");
+                        return;
+                    }
                 }
             } catch (err) {
                 console.error(err);
                 setCloudBadge("❌ Gagal Muat Sheet", "bg-red-600/30 text-red-300 border-red-500/40");
+                if (isTenantView) {
+                    showTenantError("Gagal terhubung ke server tagihan. Silakan coba muat ulang.");
+                    return;
+                }
             }
             toggleStrukType();
             renderTable();
         }
 
+        // =========================================================================
+        // LOGIKA PORTAL PENGONTRAK (?view=tenant&nama=...)
+        // =========================================================================
+        function showTenantError(msg) {
+            document.getElementById("tLoadingBox").classList.add("hidden");
+            document.getElementById("tContentBox").classList.add("hidden");
+            document.getElementById("tErrorBox").classList.remove("hidden");
+            document.getElementById("tErrorMsg").innerText = msg;
+        }
+
+        function renderTenantPortal(data) {
+            document.getElementById("tLoadingBox").classList.add("hidden");
+            const reqNama = (urlParams.get("nama") || "").trim().toLowerCase();
+            const reqIdx = parseInt(urlParams.get("idx"), 10);
+
+            let foundIdx = -1;
+            if (!isNaN(reqIdx) && reqIdx >= 0 && reqIdx < tenantData.length && (!reqNama || (tenantData[reqIdx].nama || "").trim().toLowerCase() === reqNama)) {
+                foundIdx = reqIdx;
+            } else if (reqNama) {
+                foundIdx = tenantData.findIndex(r => (r.nama || "").trim().toLowerCase() === reqNama);
+            }
+
+            if (foundIdx === -1 || !tenantData[foundIdx].nama) {
+                showTenantError("Nama pengontrak tidak ditemukan pada tagihan bulan ini.");
+                return;
+            }
+
+            activeTenantIndex = foundIdx;
+            const item = tenantData[foundIdx];
+            activeTenantName = item.nama;
+
+            const totalPLN = parseFloat(data.totalBiayaListrikPLN) || 0;
+            let totalBiayaAlat = 0, totalJiwa = 0;
+            tenantData.forEach(r => {
+                totalBiayaAlat += (r.exsouse || 0) + (r.water || 0) + (r.tv || 0) + (r.rice || 0) + (r.coolcase || 0);
+                totalJiwa += (r.org || 0);
+            });
+            const listrikPerJiwa = totalJiwa > 0 ? ((totalPLN - totalBiayaAlat) / totalJiwa) : 0;
+
+            const biayaListrik = (item.org || 0) * listrikPerJiwa;
+            const subtotal = biayaListrik + (item.exsouse || 0) + (item.water || 0) + (item.tv || 0) + (item.rice || 0) + (item.coolcase || 0) + (item.sampah || 0);
+            const totalBulat = pembulatanKeAtasRibuan(subtotal);
+
+            document.getElementById("tBulanBadge").innerText = data.bulanTahun || "-";
+            document.getElementById("tNamaJudul").innerText = item.nama;
+            document.getElementById("tOrg").innerText = item.org || 0;
+            document.getElementById("tPerJiwa").innerText = formatRupiahFull(listrikPerJiwa);
+            document.getElementById("tListrik").innerText = formatRupiahFull(biayaListrik);
+            document.getElementById("tSampah").innerText = formatRupiahFull(item.sampah || 0);
+            document.getElementById("tSubtotal").innerText = formatRupiahFull(subtotal);
+            document.getElementById("tTotalBayar").innerText = formatRupiahFull(totalBulat);
+            document.getElementById("tTotalPLN").innerText = formatRupiahFull(totalPLN);
+
+            const toggleExtraRow = (rowId, valId, val) => {
+                if (val && val > 0) {
+                    document.getElementById(rowId).classList.remove("hidden");
+                    document.getElementById(valId).innerText = formatRupiahFull(val);
+                } else {
+                    document.getElementById(rowId).classList.add("hidden");
+                }
+            };
+            toggleExtraRow("tRowExsouse", "tExsouse", item.exsouse);
+            toggleExtraRow("tRowWater", "tWater", item.water);
+            toggleExtraRow("tRowTv", "tTv", item.tv);
+            toggleExtraRow("tRowRice", "tRice", item.rice);
+            toggleExtraRow("tRowCoolcase", "tCoolcase", item.coolcase);
+
+            if (data.strukImgSrc && data.strukImgSrc.startsWith("http")) {
+                document.getElementById("tStrukImg").src = data.strukImgSrc;
+                document.getElementById("tStrukImg").classList.remove("hidden");
+                document.getElementById("tStrukEmpty").classList.add("hidden");
+            }
+
+            updateTenantStatusUI(item);
+            document.getElementById("tContentBox").classList.remove("hidden");
+        }
+
+        function updateTenantStatusUI(item) {
+            const banner = document.getElementById("tStatusBanner");
+            const text = document.getElementById("tStatusText");
+            const sub = document.getElementById("tStatusSub");
+            const icon = document.getElementById("tStatusIcon");
+            const formBox = document.getElementById("tPayFormBox");
+
+            const status = item.statusBayar || "belum";
+            if (status === "lunas") {
+                banner.className = "p-3.5 rounded-xl border bg-emerald-50 border-emerald-300 text-emerald-900 flex items-center justify-between gap-2";
+                text.innerText = "LUNAS";
+                sub.innerText = item.waktuLunas ? `Dikonfirmasi pengelola: ${item.waktuLunas}` : "Pembayaran telah diterima.";
+                icon.innerText = "✅";
+                formBox.classList.add("hidden");
+            } else if (status === "menunggu") {
+                banner.className = "p-3.5 rounded-xl border bg-amber-50 border-amber-300 text-amber-900 flex items-center justify-between gap-2";
+                text.innerText = "MENUNGGU KONFIRMASI";
+                sub.innerText = `${item.waktuKonfirmasi || ""}${item.catatanBayar ? " • " + item.catatanBayar : ""}`;
+                icon.innerText = "🕒";
+                formBox.classList.add("hidden");
+            } else {
+                banner.className = "p-3.5 rounded-xl border bg-rose-50 border-rose-200 text-rose-900 flex items-center justify-between gap-2";
+                text.innerText = "BELUM BAYAR";
+                sub.innerText = "Silakan lakukan pembayaran & konfirmasi di bawah.";
+                icon.innerText = "💳";
+                formBox.classList.remove("hidden");
+            }
+        }
+
+        async function submitTenantPayment() {
+            const btn = document.getElementById("tBtnKonfirmasi");
+            const catatan = document.getElementById("tCatatanInput").value.trim();
+            btn.disabled = true;
+            btn.innerText = "⏳ Mengirim Konfirmasi...";
+
+            try {
+                const res = await fetch(GAS_WEB_APP_URL, {
+                    method: "POST",
+                    body: JSON.stringify({
+                        action: "update_payment_status",
+                        index: activeTenantIndex,
+                        nama: activeTenantName,
+                        statusBayar: "menunggu",
+                        catatanBayar: catatan
+                    })
+                });
+                const result = await res.json();
+                if (result.status === "success") {
+                    const updatedItem = result.tenantData[activeTenantIndex] || { statusBayar: "menunggu", catatanBayar: catatan };
+                    updateTenantStatusUI(updatedItem);
+                    alert("Terima kasih! Konfirmasi pembayaran berhasil dikirim ke pengelola.");
+                } else {
+                    throw new Error(result.message || "Gagal mengirim konfirmasi");
+                }
+            } catch (err) {
+                alert("Gagal mengirim konfirmasi: " + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "✅ Saya Sudah Bayar (Konfirmasi)";
+            }
+        }
+
+        // =========================================================================
+        // AKSI ADMIN: UPDATE STATUS BAYAR & SALIN LINK WA
+        // =========================================================================
+        async function adminUpdatePaymentStatus(index, newStatus) {
+            const item = tenantData[index];
+            if (!item || !item.nama) return;
+
+            const label = newStatus === "lunas" ? `tandai LUNAS untuk ${item.nama}` : `reset status pembayaran ${item.nama}`;
+            if (!confirm(`Yakin ingin ${label}?`)) return;
+
+            setCloudBadge("⏳ Mengupdate status...", "bg-amber-600/30 text-amber-300 border-amber-500/40");
+            try {
+                const res = await fetch(GAS_WEB_APP_URL, {
+                    method: "POST",
+                    body: JSON.stringify({
+                        action: "update_payment_status",
+                        index: index,
+                        nama: item.nama,
+                        statusBayar: newStatus
+                    })
+                });
+                const result = await res.json();
+                if (result.status === "success") {
+                    tenantData = result.tenantData.map(r => ({ statusBayar: "belum", ...r }));
+                    setCloudBadge("✓ Status Diperbarui", "bg-emerald-600/30 text-emerald-300 border-emerald-500/40");
+                    renderTable();
+                } else {
+                    throw new Error(result.message || "Gagal update status");
+                }
+            } catch (err) {
+                setCloudBadge("❌ Gagal Update", "bg-red-600/30 text-red-300 border-red-500/40");
+                alert("Gagal memperbarui status: " + err.message);
+            }
+        }
+
+        function copyTenantShareLink(index) {
+            const item = tenantData[index];
+            if (!item || !item.nama.trim()) {
+                alert("Isi nama pengontrak terlebih dahulu.");
+                return;
+            }
+            const bulan = document.getElementById("bulanTahun").value || "";
+            const pembulatanText = document.getElementById(`pembulatan_${index}`)?.innerText || "";
+            const baseUrl = window.location.origin + window.location.pathname;
+            const shareUrl = `${baseUrl}?view=tenant&idx=${index}&nama=${encodeURIComponent(item.nama.trim())}`;
+
+            const pesanWA = `Halo *${item.nama.trim()}*, berikut rincian tagihan listrik & sampah bulan *${bulan}* sebesar *${pembulatanText}*.\n\nLihat rincian & konfirmasi pembayaran di link berikut:\n${shareUrl}`;
+
+            navigator.clipboard.writeText(pesanWA).then(() => {
+                alert(`Pesan & Link tagihan untuk ${item.nama.trim()} berhasil disalin! Tinggal tempel (Paste) di WhatsApp.`);
+            }).catch(() => {
+                prompt("Salin teks & link berikut untuk dikirim ke WA:", pesanWA);
+            });
+        }
+
+        // =========================================================================
+        // LOGIKA ADMIN UTAMA (SIMPAN, HITUNG, STRUK)
+        // =========================================================================
         async function saveToGoogleSheets() {
             if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.includes("ContohUrlAnda")) {
                 alert("URL Web App Google Apps Script belum dipasang!");
@@ -382,6 +689,42 @@
         function formatStrukRp(n) { return "Rp." + Math.round(n || 0).toLocaleString('id-ID'); }
         function pembulatanKeAtasRibuan(val) { return (!val || val === 0) ? 0 : Math.ceil(val / 1000) * 1000; }
 
+        function renderStatusCell(item, index) {
+            if (!item.nama || !item.nama.trim()) {
+                return `<span class="text-[10px] text-slate-400">-</span>`;
+            }
+            const status = item.statusBayar || "belum";
+            let badgeHtml = "";
+            let actionHtml = "";
+
+            if (status === "lunas") {
+                badgeHtml = `<span class="inline-block bg-emerald-100 text-emerald-800 border border-emerald-300 px-1.5 py-0.5 rounded text-[9px] font-bold">✅ LUNAS</span>`;
+                actionHtml = `<button onclick="adminUpdatePaymentStatus(${index}, 'belum')" title="Reset ke Belum Bayar" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-1.5 py-0.5 rounded text-[9px] font-semibold">Reset</button>`;
+            } else if (status === "menunggu") {
+                const noteTitle = item.catatanBayar ? `Catatan: ${item.catatanBayar}` : "Menunggu konfirmasi admin";
+                badgeHtml = `<span title="${noteTitle}" class="inline-block bg-amber-100 text-amber-800 border border-amber-300 px-1.5 py-0.5 rounded text-[9px] font-bold cursor-help">🕒 CEK BAYAR</span>`;
+                actionHtml = `
+                    <button onclick="adminUpdatePaymentStatus(${index}, 'lunas')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-1.5 py-0.5 rounded text-[9px] font-bold">Terima</button>
+                    <button onclick="adminUpdatePaymentStatus(${index}, 'belum')" title="Tolak / Reset" class="bg-rose-100 hover:bg-rose-200 text-rose-700 px-1 py-0.5 rounded text-[9px] font-bold">✕</button>
+                `;
+            } else {
+                badgeHtml = `<span class="inline-block bg-rose-50 text-rose-700 border border-rose-200 px-1.5 py-0.5 rounded text-[9px] font-semibold">Belum</span>`;
+                actionHtml = `<button onclick="adminUpdatePaymentStatus(${index}, 'lunas')" title="Tandai Lunas Langsung" class="bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-300 px-1.5 py-0.5 rounded text-[9px] font-semibold">Lunas</button>`;
+            }
+
+            const shareBtn = `<button onclick="copyTenantShareLink(${index})" title="Salin Pesan & Link WA" class="bg-sky-600 hover:bg-sky-700 text-white px-1.5 py-0.5 rounded text-[9px] font-semibold">🔗 WA</button>`;
+
+            return `
+                <div class="flex flex-col items-center gap-1 py-0.5">
+                    ${badgeHtml}
+                    <div class="flex flex-wrap justify-center gap-1">
+                        ${shareBtn}
+                        ${actionHtml}
+                    </div>
+                </div>
+            `;
+        }
+
         function renderTable() {
             const tbody = document.getElementById("tableBody");
             tbody.innerHTML = "";
@@ -401,6 +744,7 @@
                     <td class="border border-black p-0.5 text-right bg-emerald-50"><input type="number" value="${item.sampah || ''}" placeholder="0" oninput="updateRowData(${index}, 'sampah', parseFloat(this.value)||0)" class="w-full bg-transparent text-right font-semibold text-[10px] md:text-xs focus:bg-yellow-100 focus:outline-none"></td>
                     <td class="border border-black p-0.5 font-semibold text-right text-[10px] md:text-xs whitespace-nowrap" id="total_${index}">Rp 0</td>
                     <td class="border border-black p-0.5 font-bold text-right bg-yellow-50 text-[10px] md:text-xs whitespace-nowrap" id="pembulatan_${index}">Rp 0</td>
+                    <td class="border border-black p-0.5 no-print bg-sky-50/40">${renderStatusCell(item, index)}</td>
                     <td class="border border-black p-0.5 no-print"><button onclick="deleteRow(${index})" class="text-red-600 font-bold px-1 text-xs">✕</button></td>
                 `;
                 tbody.appendChild(tr);
@@ -408,13 +752,28 @@
             calculateAll();
         }
 
-        function updateRowData(index, field, value) { tenantData[index][field] = value; calculateAll(); }
+        function updateRowData(index, field, value) {
+            tenantData[index][field] = value;
+            if (field === "nama") {
+                renderTable();
+                return;
+            }
+            calculateAll();
+        }
+
         function addNewRow() {
             const defaultSampah = parseFloat(document.getElementById("biayaSampahPerKamar").value) || 0;
-            tenantData.push({ nama: "", org: 1, exsouse: 0, water: 0, tv: 0, rice: 0, coolcase: 0, sampah: defaultSampah });
+            tenantData.push({ nama: "", org: 1, exsouse: 0, water: 0, tv: 0, rice: 0, coolcase: 0, sampah: defaultSampah, statusBayar: "belum" });
             renderTable();
         }
-        function deleteRow(index) { if (tenantData.length > 1) { tenantData.splice(index, 1); renderTable(); } }
+
+        function deleteRow(index) {
+            if (tenantData.length > 1) {
+                tenantData.splice(index, 1);
+                renderTable();
+            }
+        }
+
         function applyDefaultSampahAll() {
             const defVal = parseFloat(document.getElementById("biayaSampahPerKamar").value) || 0;
             tenantData.forEach(item => { if (item.nama.trim() !== "" || item.org > 0) item.sampah = defVal; });
@@ -442,41 +801,56 @@
             let totalSampahAll = 0, totalBiayaKamarAll = 0, totalPembulatanAll = 0, totalListrikBarisAll = 0;
 
             tenantData.forEach((item, i) => {
-                const jmlOrg = item.org || 0;
-                const biayaListrikKamar = jmlOrg * listrikPerJiwa;
-                const totalAlatKamar = (item.exsouse || 0) + (item.water || 0) + (item.tv || 0) + (item.rice || 0) + (item.coolcase || 0);
-                const biayaSampah = parseFloat(item.sampah) || 0;
-                const totalMurni = biayaListrikKamar + totalAlatKamar + biayaSampah;
-                const totalBulat = pembulatanKeAtasRibuan(totalMurni);
+                const biayaListrik = (item.org || 0) * listrikPerJiwa;
+                const totalKamar = biayaListrik + (item.exsouse || 0) + (item.water || 0) + (item.tv || 0) + (item.rice || 0) + (item.coolcase || 0) + (item.sampah || 0);
+                const pembulatan = pembulatanKeAtasRibuan(totalKamar);
 
-                totalListrikBarisAll += biayaListrikKamar; totalSampahAll += biayaSampah;
-                totalBiayaKamarAll += totalMurni; totalPembulatanAll += totalBulat;
+                totalListrikBarisAll += biayaListrik;
+                totalSampahAll += (item.sampah || 0);
+                totalBiayaKamarAll += totalKamar;
+                totalPembulatanAll += pembulatan;
 
-                document.getElementById(`listrik_${i}`).innerText = jmlOrg > 0 ? formatRupiahFull(biayaListrikKamar) : "";
-                document.getElementById(`total_${i}`).innerText = totalMurni > 0 ? formatRupiahFull(totalMurni) : "Rp -";
-                document.getElementById(`pembulatan_${i}`).innerText = totalBulat > 0 ? formatRupiahFull(totalBulat) : "Rp -";
+                const elListrik = document.getElementById(`listrik_${i}`);
+                const elTotal = document.getElementById(`total_${i}`);
+                const elBulat = document.getElementById(`pembulatan_${i}`);
+                if (elListrik) elListrik.innerText = formatRupiah(biayaListrik) || "Rp 0";
+                if (elTotal) elTotal.innerText = formatRupiah(totalKamar) || "Rp 0";
+                if (elBulat) elBulat.innerText = formatRupiah(pembulatan) || "Rp 0";
             });
 
             document.getElementById("sumListrik").innerText = formatRupiahFull(totalListrikBarisAll);
-            document.getElementById("sumExsouse").innerText = formatRupiah(sumEx);
-            document.getElementById("sumWater").innerText = formatRupiah(sumWa);
-            document.getElementById("sumTv").innerText = formatRupiah(sumTvVal);
-            document.getElementById("sumRice").innerText = formatRupiah(sumRi);
-            document.getElementById("sumCoolcase").innerText = formatRupiah(sumCool);
+            document.getElementById("sumExsouse").innerText = formatRupiahFull(sumEx);
+            document.getElementById("sumWater").innerText = formatRupiahFull(sumWa);
+            document.getElementById("sumTv").innerText = formatRupiahFull(sumTvVal);
+            document.getElementById("sumRice").innerText = formatRupiahFull(sumRi);
+            document.getElementById("sumCoolcase").innerText = formatRupiahFull(sumCool);
             document.getElementById("sumSampah").innerText = formatRupiahFull(totalSampahAll);
             document.getElementById("sumTotal").innerText = formatRupiahFull(totalBiayaKamarAll);
             document.getElementById("sumPembulatan").innerText = formatRupiahFull(totalPembulatanAll);
-            document.getElementById("sumTotalPeralatan").innerText = formatRupiahFull(totalBiayaAlat);
+            document.getElementById("sumTotalPeralatan").innerText = formatRupiahFull(totalListrikBarisAll + totalBiayaAlat);
 
             updateStrukView();
         }
 
         function toggleStrukType() {
-            const selectedType = document.querySelector('input[name="strukType"]:checked').value;
-            document.getElementById("imageInputSection").classList.toggle("hidden", selectedType !== "image");
-            document.getElementById("digitalInputSection").classList.toggle("hidden", selectedType === "image");
-            document.getElementById("receiptImageContainer").classList.toggle("hidden", selectedType !== "image");
-            document.getElementById("receiptDigitalContainer").classList.toggle("hidden", selectedType === "image");
+            const selected = document.querySelector('input[name="strukType"]:checked')?.value || "image";
+            const imgSec = document.getElementById("imageInputSection");
+            const digSec = document.getElementById("digitalInputSection");
+            const imgCont = document.getElementById("receiptImageContainer");
+            const digCont = document.getElementById("receiptDigitalContainer");
+
+            if (selected === "digital") {
+                imgSec.classList.add("hidden");
+                digSec.classList.remove("hidden");
+                imgCont.classList.add("hidden");
+                digCont.classList.remove("hidden");
+            } else {
+                imgSec.classList.remove("hidden");
+                digSec.classList.add("hidden");
+                imgCont.classList.remove("hidden");
+                digCont.classList.add("hidden");
+            }
+            updateStrukView();
         }
 
         function handleFileUpload(event) {
@@ -484,44 +858,43 @@
             if (!file) return;
             const reader = new FileReader();
             reader.onload = function(e) {
-                const img = new Image();
-                img.onload = function() {
-                    const canvas = document.createElement("canvas");
-                    const MAX_WIDTH = 700;
-                    let width = img.width, height = img.height;
-                    if (width > MAX_WIDTH) { height *= MAX_WIDTH / width; width = MAX_WIDTH; }
-                    canvas.width = width; canvas.height = height;
-                    canvas.getContext("2d").drawImage(img, 0, 0, width, height);
-                    document.getElementById("strukImagePreview").src = canvas.toDataURL("image/jpeg", 0.8);
-                };
-                img.src = e.target.result;
+                document.getElementById("strukImagePreview").src = e.target.result;
             };
             reader.readAsDataURL(file);
         }
 
-        function handleUrlInput(url) {
-            if (url.trim() !== "") document.getElementById("strukImagePreview").src = url;
+        function handleUrlInput(val) {
+            if (val && val.trim() !== "") {
+                document.getElementById("strukImagePreview").src = val.trim();
+            }
         }
 
         function updateStrukView() {
             const totalPLN = parseFloat(document.getElementById("totalBiayaListrikPLN").value) || 0;
-            const adminBank = parseFloat(document.getElementById("strukAdmin").value) || 0;
+            const admin = parseFloat(document.getElementById("strukAdmin").value) || 0;
+            const bankFull = document.getElementById("strukBank").value || "";
+            const bankParts = bankFull.split("|");
+
             document.getElementById("rIdpel").innerText = document.getElementById("strukIdpel").value;
             document.getElementById("rNama").innerText = document.getElementById("strukNama").value;
             document.getElementById("rTarif").innerText = document.getElementById("strukTarif").value;
             document.getElementById("rBulan").innerText = document.getElementById("strukBulan").value;
             document.getElementById("rMeter").innerText = document.getElementById("strukMeter").value;
             document.getElementById("rNoref").innerText = document.getElementById("strukNoref").value;
-            document.getElementById("rRpTag").innerText = formatStrukRp(totalPLN - adminBank);
-            document.getElementById("rAdmin").innerText = formatStrukRp(adminBank);
-            document.getElementById("rTotal").innerText = formatStrukRp(totalPLN);
-            document.getElementById("rDetailTagihan").innerText = formatStrukRp(totalPLN);
-            document.getElementById("rTunai").innerText = formatStrukRp(totalPLN);
-            const bankInfo = document.getElementById("strukBank").value.split("|");
-            document.getElementById("rBankShort").innerText = bankInfo[0] || "BSI - A3";
-            document.getElementById("rTanggal").innerText = bankInfo[1] || "";
+            document.getElementById("rRpTag").innerText = formatStrukRp(totalPLN);
+            document.getElementById("rAdmin").innerText = formatStrukRp(admin);
+            document.getElementById("rTotal").innerText = formatStrukRp(totalPLN + admin);
+            document.getElementById("rDetailTagihan").innerText = formatStrukRp(totalPLN + admin);
+            document.getElementById("rTunai").innerText = formatStrukRp(totalPLN + admin);
+            document.getElementById("rBankShort").innerText = (bankParts[0] || "").trim();
+            document.getElementById("rTanggal").innerText = (bankParts[1] || bankFull).trim();
         }
 
+        // Inisialisasi awal
+        if (isTenantView) {
+            document.getElementById("adminMainView").classList.add("hidden");
+            document.getElementById("tenantPortalView").classList.remove("hidden");
+        }
         loadFromGoogleSheets();
     </script>
 </body>
