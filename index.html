@@ -363,6 +363,22 @@
         const urlParams = new URLSearchParams(window.location.search);
         const isTenantView = urlParams.get("view") === "tenant";
 
+        function doGet(e) {
+  const sheet = getOrCreateSheet();
+  const raw = sheet.getRange("A1").getValue();
+
+  if (!raw || raw.toString().trim() === "") {
+    return ContentService
+      .createTextOutput(JSON.stringify({ status: "empty" }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  return ContentService
+    .createTextOutput(raw.toString())
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+        
         function setCloudBadge(text, colorClass) {
             const badge = document.getElementById("cloudStatus");
             if (badge) {
@@ -896,6 +912,15 @@
             document.getElementById("tenantPortalView").classList.remove("hidden");
         }
         loadFromGoogleSheets();
+
+        function getOrCreateSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEET_NAME);
+  }
+  return sheet;
+}
     </script>
 </body>
 </html>
