@@ -143,7 +143,10 @@
                     </h1>
                     <p class="text-[11px] md:text-xs text-slate-300 mt-0.5">Terhubung ke Google Sheets & Google Drive</p>
                 </div>
-                <div class="flex flex-wrap gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="monthSelect" onchange="handleMonthSelectChange(this.value)" title="Pilih Bulan Tersimpan" class="bg-slate-700 text-white text-xs font-semibold px-2.5 py-1.5 rounded border border-slate-600 focus:outline-none focus:border-emerald-400">
+                        <option value="">📅 Riwayat Bulan...</option>
+                    </select>
                     <button id="btnSaveCloud" onclick="saveToGoogleSheets()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded shadow transition flex items-center gap-1">
                         ☁️ Simpan ke Sheet
                     </button>
@@ -343,6 +346,7 @@
         // =========================================================================
         // URL WEB APP GOOGLE APPS SCRIPT ANDA
         const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzXleUNiaq1BoGUGkOW2lgNREiL83rvDt6PjinJ2wcVv2oV3aP3Q3KTXCqSsX_4bBUhHg/exec";
+        const MONTH_LIST_STORAGE_KEY = "dbu_listrik_months_v1";
         // =========================================================================
 
         const defaultData = [
@@ -359,26 +363,57 @@
         let tenantData = JSON.parse(JSON.stringify(defaultData));
         let activeTenantIndex = -1;
         let activeTenantName = "";
+        let activeBulanTahun = "";
 
         const urlParams = new URLSearchParams(window.location.search);
         const isTenantView = urlParams.get("view") === "tenant";
+        const requestedBulan = (urlParams.get("bulan") || "").trim();
 
-        function doGet(e) {
-  const sheet = getOrCreateSheet();
-  const raw = sheet.getRange("A1").getValue();
+        function getKnownMonths() {
+            try {
+                const parsed = JSON.parse(localStorage.getItem(MONTH_LIST_STORAGE_KEY) || "[]");
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                return [];
+            }
+        }
 
-  if (!raw || raw.toString().trim() === "") {
-    return ContentService
-      .createTextOutput(JSON.stringify({ status: "empty" }))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
+        function registerKnownMonth(bulanStr) {
+            const clean = (bulanStr || "").trim();
+            if (!clean) return;
+            const list = getKnownMonths();
+            if (!list.some(m => m.toLowerCase() === clean.toLowerCase())) {
+                list.unshift(clean);
+                localStorage.setItem(MONTH_LIST_STORAGE_KEY, JSON.stringify(list));
+            }
+            populateMonthDropdown(clean);
+        }
 
-  return ContentService
-    .createTextOutput(raw.toString())
-    .setMimeType(ContentService.MimeType.JSON);
-}
+        function populateMonthDropdown(selectedBulan) {
+            const select = document.getElementById("monthSelect");
+            if (!select) return;
+            const currentVal = selectedBulan || document.getElementById("bulanTahun")?.value || "";
+            const months = getKnownMonths();
+            if (currentVal && !months.some(m => m.toLowerCase() === currentVal.trim().toLowerCase())) {
+                months.unshift(currentVal.trim());
+            }
+            select.innerHTML = `<option value="">📅 Riwayat Bulan...</option>`;
+            months.forEach(m => {
+                const opt = document.createElement("option");
+                opt.value = m;
+                opt.textContent = m;
+                if (currentVal && m.toLowerCase() === currentVal.trim().toLowerCase()) {
+                    opt.selected = true;
+                }
+                select.appendChild(opt);
+            });
+        }
 
-        
+        async function handleMonthSelectChange(selectedMonth) {
+            if (!selectedMonth) return;
+            await loadFromGoogleSheets(selectedMonth);
+        }
+
         function setCloudBadge(text, colorClass) {
             const badge = document.getElementById("cloudStatus");
             if (badge) {
@@ -387,41 +422,60 @@
             }
         }
 
-        async function loadFromGoogleSheets() {
+        function applyPayloadToUI(data) {
+            document.getElementById("bulanTahun").value = data.bulanTahun || "Oktober 2026";
+            document.getElementById("totalBiayaListrikPLN").value = data.totalBiayaListrikPLN || 0;
+            document.getElementById("biayaSampahPerKamar").value = data.biayaSampahPerKamar || 15000;
+            tenantData = data.tenantData.map(r => ({ statusBayar: "belum", ...r }));
+            activeBulanTahun = data.bulanTahun || "";
+
+            if (data.strukType) {
+                const radio = document.querySelector(`input[name="strukType"][value="${data.strukType}"]`);
+                if (radio) radio.checked = true;
+            }
+            if (data.strukImgSrc) document.getElementById("strukImagePreview").src = data.strukImgSrc;
+            if (data.strukUrlInput) document.getElementById("strukUrlInput").value = data.strukUrlInput;
+
+            if (data.digitalStruk) {
+                document.getElementById("strukIdpel").value = data.digitalStruk.idpel || "";
+                document.getElementById("strukNama").value = data.digitalStruk.nama || "";
+                document.getElementById("strukTarif").value = data.digitalStruk.tarif || "";
+                document.getElementById("strukBulan").value = data.digitalStruk.bulan || "";
+                document.getElementById("strukMeter").value = data.digitalStruk.meter || "";
+                document.getElementById("strukAdmin").value = data.digitalStruk.admin || 0;
+                document.getElementById("strukNoref").value = data.digitalStruk.noref || "";
+                document.getElementById("strukBank").value = data.digitalStruk.bank || "";
+            }
+
+            if (data.bulanTahun) {
+                registerKnownMonth(data.bulanTahun);
+            }
+        }
+
+        async function loadFromGoogleSheets(bulanOverride = "") {
             if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.includes("ContohUrlAnda")) {
                 setCloudBadge("⚠️ URL Apps Script belum dipasang", "bg-amber-600/30 text-amber-300 border-amber-500/40");
+                populateMonthDropdown();
                 renderTable();
                 return;
             }
 
+            const targetBulan = bulanOverride || (isTenantView ? requestedBulan : "");
+            setCloudBadge("⏳ Memuat...", "bg-slate-700 text-slate-300 border-slate-600");
+
             try {
-                const res = await fetch(GAS_WEB_APP_URL);
-                const data = await res.json();
+                const separator = GAS_WEB_APP_URL.includes("?") ? "&" : "?";
+                const bulanParam = targetBulan ? `&bulan=${encodeURIComponent(targetBulan)}` : "";
+                const res = await fetch(`${GAS_WEB_APP_URL}${separator}mode=read${bulanParam}&_=${Date.now()}`, {
+                    method: "GET",
+                    redirect: "follow"
+                });
+                const rawText = await res.text();
+                const data = JSON.parse(rawText);
 
                 if (data && data.status !== "empty" && Array.isArray(data.tenantData)) {
-                    document.getElementById("bulanTahun").value = data.bulanTahun || "Oktober 2026";
-                    document.getElementById("totalBiayaListrikPLN").value = data.totalBiayaListrikPLN || 0;
-                    document.getElementById("biayaSampahPerKamar").value = data.biayaSampahPerKamar || 15000;
-                    tenantData = data.tenantData.map(r => ({ statusBayar: "belum", ...r }));
-
-                    if (data.strukType) {
-                        const radio = document.querySelector(`input[name="strukType"][value="${data.strukType}"]`);
-                        if (radio) radio.checked = true;
-                    }
-                    if (data.strukImgSrc) document.getElementById("strukImagePreview").src = data.strukImgSrc;
-                    if (data.strukUrlInput) document.getElementById("strukUrlInput").value = data.strukUrlInput;
-
-                    if (data.digitalStruk) {
-                        document.getElementById("strukIdpel").value = data.digitalStruk.idpel || "";
-                        document.getElementById("strukNama").value = data.digitalStruk.nama || "";
-                        document.getElementById("strukTarif").value = data.digitalStruk.tarif || "";
-                        document.getElementById("strukBulan").value = data.digitalStruk.bulan || "";
-                        document.getElementById("strukMeter").value = data.digitalStruk.meter || "";
-                        document.getElementById("strukAdmin").value = data.digitalStruk.admin || 0;
-                        document.getElementById("strukNoref").value = data.digitalStruk.noref || "";
-                        document.getElementById("strukBank").value = data.digitalStruk.bank || "";
-                    }
-                    setCloudBadge("✓ Tersinkron Sheet", "bg-emerald-600/30 text-emerald-300 border-emerald-500/40");
+                    applyPayloadToUI(data);
+                    setCloudBadge(`✓ ${data.bulanTahun || "Tersinkron"}`, "bg-emerald-600/30 text-emerald-300 border-emerald-500/40");
 
                     if (isTenantView) {
                         renderTenantPortal(data);
@@ -429,16 +483,18 @@
                     }
                 } else {
                     setCloudBadge("ℹ️ Data Baru (Kosong)", "bg-blue-600/30 text-blue-300 border-blue-500/40");
+                    populateMonthDropdown();
                     if (isTenantView) {
-                        showTenantError("Belum ada data tagihan yang disimpan oleh pengelola.");
+                        showTenantError(targetBulan ? `Data tagihan bulan "${targetBulan}" belum tersedia.` : "Belum ada data tagihan yang disimpan oleh pengelola.");
                         return;
                     }
                 }
             } catch (err) {
-                console.error(err);
+                console.error("Gagal memuat:", err);
                 setCloudBadge("❌ Gagal Muat Sheet", "bg-red-600/30 text-red-300 border-red-500/40");
+                populateMonthDropdown();
                 if (isTenantView) {
-                    showTenantError("Gagal terhubung ke server tagihan. Silakan coba muat ulang.");
+                    showTenantError("Gagal memuat data tagihan: " + err.message);
                     return;
                 }
             }
@@ -476,6 +532,7 @@
             activeTenantIndex = foundIdx;
             const item = tenantData[foundIdx];
             activeTenantName = item.nama;
+            activeBulanTahun = data.bulanTahun || "";
 
             const totalPLN = parseFloat(data.totalBiayaListrikPLN) || 0;
             let totalBiayaAlat = 0, totalJiwa = 0;
@@ -513,10 +570,20 @@
             toggleExtraRow("tRowRice", "tRice", item.rice);
             toggleExtraRow("tRowCoolcase", "tCoolcase", item.coolcase);
 
+            const strukImgEl = document.getElementById("tStrukImg");
+            const strukEmptyEl = document.getElementById("tStrukEmpty");
             if (data.strukImgSrc && data.strukImgSrc.startsWith("http")) {
-                document.getElementById("tStrukImg").src = data.strukImgSrc;
-                document.getElementById("tStrukImg").classList.remove("hidden");
-                document.getElementById("tStrukEmpty").classList.add("hidden");
+                strukImgEl.src = data.strukImgSrc;
+                strukImgEl.classList.remove("hidden");
+                strukEmptyEl.classList.add("hidden");
+                strukImgEl.onerror = function () {
+                    strukImgEl.classList.add("hidden");
+                    strukEmptyEl.innerText = "Gambar struk tidak dapat dimuat (cek izin akses link/file).";
+                    strukEmptyEl.classList.remove("hidden");
+                };
+            } else {
+                strukImgEl.classList.add("hidden");
+                strukEmptyEl.classList.remove("hidden");
             }
 
             updateTenantStatusUI(item);
@@ -563,6 +630,7 @@
                     method: "POST",
                     body: JSON.stringify({
                         action: "update_payment_status",
+                        bulanTahun: activeBulanTahun || document.getElementById("tBulanBadge").innerText || "",
                         index: activeTenantIndex,
                         nama: activeTenantName,
                         statusBayar: "menunggu",
@@ -592,8 +660,9 @@
             const item = tenantData[index];
             if (!item || !item.nama) return;
 
+            const bulanAktif = document.getElementById("bulanTahun").value.trim();
             const label = newStatus === "lunas" ? `tandai LUNAS untuk ${item.nama}` : `reset status pembayaran ${item.nama}`;
-            if (!confirm(`Yakin ingin ${label}?`)) return;
+            if (!confirm(`Yakin ingin ${label} (${bulanAktif || "bulan ini"})?`)) return;
 
             setCloudBadge("⏳ Mengupdate status...", "bg-amber-600/30 text-amber-300 border-amber-500/40");
             try {
@@ -601,6 +670,7 @@
                     method: "POST",
                     body: JSON.stringify({
                         action: "update_payment_status",
+                        bulanTahun: bulanAktif,
                         index: index,
                         nama: item.nama,
                         statusBayar: newStatus
@@ -626,15 +696,16 @@
                 alert("Isi nama pengontrak terlebih dahulu.");
                 return;
             }
-            const bulan = document.getElementById("bulanTahun").value || "";
+            const bulan = document.getElementById("bulanTahun").value.trim() || "";
             const pembulatanText = document.getElementById(`pembulatan_${index}`)?.innerText || "";
             const baseUrl = window.location.origin + window.location.pathname;
-            const shareUrl = `${baseUrl}?view=tenant&idx=${index}&nama=${encodeURIComponent(item.nama.trim())}`;
+            const bulanQuery = bulan ? `&bulan=${encodeURIComponent(bulan)}` : "";
+            const shareUrl = `${baseUrl}?view=tenant&idx=${index}&nama=${encodeURIComponent(item.nama.trim())}${bulanQuery}`;
 
             const pesanWA = `Halo *${item.nama.trim()}*, berikut rincian tagihan listrik & sampah bulan *${bulan}* sebesar *${pembulatanText}*.\n\nLihat rincian & konfirmasi pembayaran di link berikut:\n${shareUrl}`;
 
             navigator.clipboard.writeText(pesanWA).then(() => {
-                alert(`Pesan & Link tagihan untuk ${item.nama.trim()} berhasil disalin! Tinggal tempel (Paste) di WhatsApp.`);
+                alert(`Pesan & Link tagihan untuk ${item.nama.trim()} (${bulan}) berhasil disalin! Tinggal tempel (Paste) di WhatsApp.`);
             }).catch(() => {
                 prompt("Salin teks & link berikut untuk dikirim ke WA:", pesanWA);
             });
@@ -654,8 +725,9 @@
             btn.innerText = "⏳ Menyimpan...";
             setCloudBadge("⏳ Mengirim...", "bg-amber-600/30 text-amber-300 border-amber-500/40");
 
+            const bulanVal = document.getElementById("bulanTahun").value.trim();
             const payload = {
-                bulanTahun: document.getElementById("bulanTahun").value,
+                bulanTahun: bulanVal,
                 totalBiayaListrikPLN: parseFloat(document.getElementById("totalBiayaListrikPLN").value) || 0,
                 biayaSampahPerKamar: parseFloat(document.getElementById("biayaSampahPerKamar").value) || 0,
                 tenantData: tenantData,
@@ -685,8 +757,11 @@
                     if (result.strukImgSrc) {
                         document.getElementById("strukImagePreview").src = result.strukImgSrc;
                     }
+                    if (bulanVal) {
+                        registerKnownMonth(bulanVal);
+                    }
                     setCloudBadge("✓ Tersimpan di Sheet", "bg-emerald-600/30 text-emerald-300 border-emerald-500/40");
-                    alert("Berhasil! Data & foto struk tersimpan di Google Sheets & Drive.");
+                    alert("Berhasil! Data & foto struk tersimpan di Google Sheets & Riwayat Bulanan.");
                 } else {
                     throw new Error(result.message || "Gagal menyimpan");
                 }
@@ -912,15 +987,6 @@
             document.getElementById("tenantPortalView").classList.remove("hidden");
         }
         loadFromGoogleSheets();
-
-        function getOrCreateSheet() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sheet = ss.getSheetByName(SHEET_NAME);
-  if (!sheet) {
-    sheet = ss.insertSheet(SHEET_NAME);
-  }
-  return sheet;
-}
     </script>
 </body>
 </html>
