@@ -163,7 +163,29 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3 pt-3 border-t border-slate-700 text-xs">
                 <div>
                     <label class="block font-medium text-slate-300 mb-1">Bulan & Tahun Tagihan</label>
-                    <input type="text" id="bulanTahun" value="Oktober 2026" oninput="calculateAll()" class="w-full bg-slate-700 text-white px-2.5 py-1.5 rounded border border-slate-600 focus:outline-none focus:border-emerald-400">
+                    <div class="flex gap-2">
+                        <select id="selectBulan" onchange="handlePeriodPickerChange()" class="flex-1 bg-slate-700 text-white px-2.5 py-1.5 rounded border border-slate-600 focus:outline-none focus:border-emerald-400">
+                            <option value="Januari">Januari</option>
+                            <option value="Februari">Februari</option>
+                            <option value="Maret">Maret</option>
+                            <option value="April">April</option>
+                            <option value="Mei">Mei</option>
+                            <option value="Juni">Juni</option>
+                            <option value="Juli">Juli</option>
+                            <option value="Agustus">Agustus</option>
+                            <option value="September">September</option>
+                            <option value="Oktober" selected>Oktober</option>
+                            <option value="November">November</option>
+                            <option value="Desember">Desember</option>
+                        </select>
+                        <select id="selectTahun" onchange="handlePeriodPickerChange()" class="w-24 bg-slate-700 text-white px-2 py-1.5 rounded border border-slate-600 focus:outline-none focus:border-emerald-400">
+                            <option value="2025">2025</option>
+                            <option value="2026" selected>2026</option>
+                            <option value="2027">2027</option>
+                            <option value="2028">2028</option>
+                        </select>
+                    </div>
+                    <input type="hidden" id="bulanTahun" value="Oktober 2026">
                 </div>
                 <div>
                     <label class="block font-medium text-slate-300 mb-1">Total Biaya Listrik PLN (Rp)</label>
@@ -409,6 +431,48 @@
             });
         }
 
+        function syncPeriodPickersFromString(bulanStr) {
+            const clean = (bulanStr || "").trim();
+            if (!clean) return;
+            const parts = clean.split(/\s+/);
+            const selBulan = document.getElementById("selectBulan");
+            const selTahun = document.getElementById("selectTahun");
+            if (parts[0] && selBulan) {
+                const matchOpt = Array.from(selBulan.options).find(o => o.value.toLowerCase() === parts[0].toLowerCase());
+                if (matchOpt) selBulan.value = matchOpt.value;
+            }
+            if (parts[1] && selTahun) {
+                const thnClean = parts[1].length === 2 ? "20" + parts[1] : parts[1];
+                const matchThn = Array.from(selTahun.options).find(o => o.value === thnClean);
+                if (matchThn) selTahun.value = matchThn.value;
+            }
+            document.getElementById("bulanTahun").value = `${selBulan?.value || parts[0]} ${selTahun?.value || parts[1] || "2026"}`.trim();
+        }
+
+        async function handlePeriodPickerChange() {
+            const bln = document.getElementById("selectBulan")?.value || "Oktober";
+            const thn = document.getElementById("selectTahun")?.value || "2026";
+            const gabungan = `${bln} ${thn}`.trim();
+            document.getElementById("bulanTahun").value = gabungan;
+            document.getElementById("displayBulan").innerText = gabungan;
+
+            // Jika bulan ini sudah tercatat di riwayat, muat datanya; jika belum, reset status ke 'belum'
+            const known = getKnownMonths().some(m => m.toLowerCase() === gabungan.toLowerCase());
+            if (known && GAS_WEB_APP_URL && !GAS_WEB_APP_URL.includes("ContohUrlAnda")) {
+                await loadFromGoogleSheets(gabungan);
+            } else {
+                tenantData = tenantData.map(r => ({
+                    ...r,
+                    statusBayar: "belum",
+                    catatanBayar: "",
+                    waktuKonfirmasi: "",
+                    waktuLunas: ""
+                }));
+                populateMonthDropdown(gabungan);
+                renderTable();
+            }
+        }
+
         async function handleMonthSelectChange(selectedMonth) {
             if (!selectedMonth) return;
             await loadFromGoogleSheets(selectedMonth);
@@ -423,11 +487,12 @@
         }
 
         function applyPayloadToUI(data) {
-            document.getElementById("bulanTahun").value = data.bulanTahun || "Oktober 2026";
+            const bulanVal = data.bulanTahun || "Oktober 2026";
+            syncPeriodPickersFromString(bulanVal);
             document.getElementById("totalBiayaListrikPLN").value = data.totalBiayaListrikPLN || 0;
             document.getElementById("biayaSampahPerKamar").value = data.biayaSampahPerKamar || 15000;
             tenantData = data.tenantData.map(r => ({ statusBayar: "belum", ...r }));
-            activeBulanTahun = data.bulanTahun || "";
+            activeBulanTahun = bulanVal;
 
             if (data.strukType) {
                 const radio = document.querySelector(`input[name="strukType"][value="${data.strukType}"]`);
@@ -447,8 +512,8 @@
                 document.getElementById("strukBank").value = data.digitalStruk.bank || "";
             }
 
-            if (data.bulanTahun) {
-                registerKnownMonth(data.bulanTahun);
+            if (bulanVal) {
+                registerKnownMonth(bulanVal);
             }
         }
 
@@ -725,7 +790,11 @@
             btn.innerText = "⏳ Menyimpan...";
             setCloudBadge("⏳ Mengirim...", "bg-amber-600/30 text-amber-300 border-amber-500/40");
 
-            const bulanVal = document.getElementById("bulanTahun").value.trim();
+            const bln = document.getElementById("selectBulan")?.value || "Oktober";
+            const thn = document.getElementById("selectTahun")?.value || "2026";
+            const bulanVal = `${bln} ${thn}`.trim();
+            document.getElementById("bulanTahun").value = bulanVal;
+
             const payload = {
                 bulanTahun: bulanVal,
                 totalBiayaListrikPLN: parseFloat(document.getElementById("totalBiayaListrikPLN").value) || 0,
@@ -754,6 +823,10 @@
                 const result = await response.json();
 
                 if (result.status === "success") {
+                    if (Array.isArray(result.tenantData) && result.tenantData.length > 0) {
+                        tenantData = result.tenantData.map(r => ({ statusBayar: "belum", ...r }));
+                        renderTable();
+                    }
                     if (result.strukImgSrc) {
                         document.getElementById("strukImagePreview").src = result.strukImgSrc;
                     }
@@ -873,7 +946,11 @@
 
         function calculateAll() {
             const totalPLN = parseFloat(document.getElementById("totalBiayaListrikPLN").value) || 0;
-            document.getElementById("displayBulan").innerText = document.getElementById("bulanTahun").value;
+            const bln = document.getElementById("selectBulan")?.value;
+            const thn = document.getElementById("selectTahun")?.value;
+            const bulanText = (bln && thn) ? `${bln} ${thn}` : document.getElementById("bulanTahun").value;
+            document.getElementById("bulanTahun").value = bulanText;
+            document.getElementById("displayBulan").innerText = bulanText;
 
             let totalBiayaAlat = 0, totalJiwa = 0;
             let sumEx = 0, sumWa = 0, sumTvVal = 0, sumRi = 0, sumCool = 0;
