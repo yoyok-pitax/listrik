@@ -590,59 +590,96 @@
             }
         }
 
-        async function loadFromGoogleSheets(bulanOverride = "") {
-            if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.includes("ContohUrlAnda")) {
-                setCloudBadge("⚠️ URL Apps Script belum dipasang", "bg-amber-600/30 text-amber-300 border-amber-500/40");
-                populateMonthDropdown();
-                renderTable();
+        function renderStatusCell(item, index) {
+    if (!item.nama || !item.nama.trim()) {
+        return `<span class="text-[10px] text-slate-400">-</span>`;
+    }
+    const status = item.statusBayar || "belum";
+    let badgeHtml = "";
+
+    if (status === "lunas") {
+        badgeHtml = `<button onclick="openPaymentModal(${index})" class="inline-block bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300 px-1.5 py-0.5 rounded text-[9px] font-bold">✅ LUNAS</button>`;
+    } else if (status === "menunggu") {
+        badgeHtml = `<button onclick="openPaymentModal(${index})" class="inline-block bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 px-1.5 py-0.5 rounded text-[9px] font-extrabold animate-pulse">🕒 CEK BAYAR</button>`;
+    } else {
+        badgeHtml = `<button onclick="openPaymentModal(${index})" class="inline-block bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-1.5 py-0.5 rounded text-[9px] font-semibold">Belum</button>`;
+    }
+
+    const manageBtn = `<button onclick="openPaymentModal(${index})" title="Buka Konfirmasi Pembayaran" class="bg-slate-700 hover:bg-slate-800 text-white px-2 py-0.5 rounded text-[9px] font-semibold">Kelola</button>`;
+
+    return `
+        <div class="flex flex-col items-center gap-1 py-0.5">
+            ${badgeHtml}
+            <div class="flex flex-wrap justify-center gap-1">
+                ${manageBtn}
+            </div>
+        </div>
+    `;
+}
+
+async function loadFromGoogleSheets(bulanOverride = "") {
+    if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.includes("ContohUrlAnda")) {
+        setCloudBadge("⚠️ URL Apps Script belum dipasang", "bg-amber-600/30 text-amber-300 border-amber-500/40");
+        populateMonthDropdown();
+        renderTable();
+        return;
+    }
+
+    const targetBulan = bulanOverride || (isTenantView ? requestedBulan : "");
+    setCloudBadge("⏳ Memuat...", "bg-slate-700 text-slate-300 border-slate-600");
+
+    try {
+        const separator = GAS_WEB_APP_URL.includes("?") ? "&" : "?";
+        const bulanParam = targetBulan ? `&bulan=${encodeURIComponent(targetBulan)}` : "";
+        let res = await fetch(`${GAS_WEB_APP_URL}${separator}mode=read${bulanParam}&_=${Date.now()}`, {
+            method: "GET",
+            redirect: "follow"
+        });
+        let rawText = await res.text();
+        let data = JSON.parse(rawText);
+
+        // Jika bulan spesifik kosong di riwayat tapi ini portal pengontrak, coba ambil data aktif tanpa filter bulan
+        if (isTenantView && targetBulan && (!data || data.status === "empty" || !Array.isArray(data.tenantData))) {
+            res = await fetch(`${GAS_WEB_APP_URL}${separator}mode=read&_=${Date.now()}`, {
+                method: "GET",
+                redirect: "follow"
+            });
+            rawText = await res.text();
+            data = JSON.parse(rawText);
+        }
+
+        if (data && Array.isArray(data.availableMonths)) {
+            mergeServerMonths(data.availableMonths);
+        }
+
+        if (data && data.status !== "empty" && Array.isArray(data.tenantData)) {
+            applyPayloadToUI(data);
+            setCloudBadge(`✓ ${data.bulanTahun || "Tersinkron"}`, "bg-emerald-600/30 text-emerald-300 border-emerald-500/40");
+
+            if (isTenantView) {
+                renderTenantPortal(data);
                 return;
             }
-
-            const targetBulan = bulanOverride || (isTenantView ? requestedBulan : "");
-            setCloudBadge("⏳ Memuat...", "bg-slate-700 text-slate-300 border-slate-600");
-
-            try {
-                const separator = GAS_WEB_APP_URL.includes("?") ? "&" : "?";
-                const bulanParam = targetBulan ? `&bulan=${encodeURIComponent(targetBulan)}` : "";
-                const res = await fetch(`${GAS_WEB_APP_URL}${separator}mode=read${bulanParam}&_=${Date.now()}`, {
-                    method: "GET",
-                    redirect: "follow"
-                });
-                const rawText = await res.text();
-                const data = JSON.parse(rawText);
-
-                if (data && Array.isArray(data.availableMonths)) {
-                    mergeServerMonths(data.availableMonths);
-                }
-
-                if (data && data.status !== "empty" && Array.isArray(data.tenantData)) {
-                    applyPayloadToUI(data);
-                    setCloudBadge(`✓ ${data.bulanTahun || "Tersinkron"}`, "bg-emerald-600/30 text-emerald-300 border-emerald-500/40");
-
-                    if (isTenantView) {
-                        renderTenantPortal(data);
-                        return;
-                    }
-                } else {
-                    setCloudBadge("ℹ️ Data Baru (Kosong)", "bg-blue-600/30 text-blue-300 border-blue-500/40");
-                    populateMonthDropdown();
-                    if (isTenantView) {
-                        showTenantError(targetBulan ? `Data tagihan bulan "${targetBulan}" belum tersedia.` : "Belum ada data tagihan yang disimpan oleh pengelola.");
-                        return;
-                    }
-                }
-            } catch (err) {
-                console.error("Gagal memuat:", err);
-                setCloudBadge("❌ Gagal Muat Sheet", "bg-red-600/30 text-red-300 border-red-500/40");
-                populateMonthDropdown();
-                if (isTenantView) {
-                    showTenantError("Gagal memuat data tagihan: " + err.message);
-                    return;
-                }
+        } else {
+            setCloudBadge("ℹ️ Data Baru (Kosong)", "bg-blue-600/30 text-blue-300 border-blue-500/40");
+            populateMonthDropdown();
+            if (isTenantView) {
+                showTenantError("Belum ada data tagihan yang disimpan oleh pengelola.");
+                return;
             }
-            toggleStrukType();
-            renderTable();
         }
+    } catch (err) {
+        console.error("Gagal memuat:", err);
+        setCloudBadge("❌ Gagal Muat Sheet", "bg-red-600/30 text-red-300 border-red-500/40");
+        populateMonthDropdown();
+        if (isTenantView) {
+            showTenantError("Gagal memuat data tagihan: " + err.message);
+            return;
+        }
+    }
+    toggleStrukType();
+    renderTable();
+}
 
         // =========================================================================
         // LOGIKA PORTAL PENGONTRAK (?view=tenant&nama=...)
@@ -989,34 +1026,7 @@
         function formatStrukRp(n) { return "Rp." + Math.round(n || 0).toLocaleString('id-ID'); }
         function pembulatanKeAtasRibuan(val) { return (!val || val === 0) ? 0 : Math.ceil(val / 1000) * 1000; }
 
-        function renderStatusCell(item, index) {
-            if (!item.nama || !item.nama.trim()) {
-                return `<span class="text-[10px] text-slate-400">-</span>`;
-            }
-            const status = item.statusBayar || "belum";
-            let badgeHtml = "";
-
-            if (status === "lunas") {
-                badgeHtml = `<button onclick="openPaymentModal(${index})" class="inline-block bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300 px-1.5 py-0.5 rounded text-[9px] font-bold">✅ LUNAS</button>`;
-            } else if (status === "menunggu") {
-                badgeHtml = `<button onclick="openPaymentModal(${index})" class="inline-block bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 px-1.5 py-0.5 rounded text-[9px] font-extrabold animate-pulse">🕒 CEK BAYAR</button>`;
-            } else {
-                badgeHtml = `<button onclick="openPaymentModal(${index})" class="inline-block bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-1.5 py-0.5 rounded text-[9px] font-semibold">Belum</button>`;
-            }
-
-            const shareBtn = `<button onclick="copyTenantShareLink(${index})" title="Salin Pesan & Link WA" class="bg-sky-600 hover:bg-sky-700 text-white px-1.5 py-0.5 rounded text-[9px] font-semibold">🔗 WA</button>`;
-            const manageBtn = `<button onclick="openPaymentModal(${index})" title="Buka Konfirmasi Pembayaran" class="bg-slate-700 hover:bg-slate-800 text-white px-1.5 py-0.5 rounded text-[9px] font-semibold">Kelola</button>`;
-
-            return `
-                <div class="flex flex-col items-center gap-1 py-0.5">
-                    ${badgeHtml}
-                    <div class="flex flex-wrap justify-center gap-1">
-                        ${shareBtn}
-                        ${manageBtn}
-                    </div>
-                </div>
-            `;
-        }
+       
 
         function renderTable() {
             const tbody = document.getElementById("tableBody");
