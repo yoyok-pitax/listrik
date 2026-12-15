@@ -1381,6 +1381,18 @@
             document.getElementById("rTanggal").innerText = (bankParts[1] || bankFull).trim();
         }
 
+
+function uniqueArrearsByMonth(arr, excludeBulan = "") {
+    const map = new Map();
+    (arr || []).forEach(a => {
+        const b = (a.bulanTahun || "").trim();
+        if (!b || b.toLowerCase() === (excludeBulan || "").trim().toLowerCase()) return;
+        map.set(b.toLowerCase(), a);
+    });
+    return Array.from(map.values());
+}
+
+        
         // Inisialisasi awal
         if (isTenantView) {
             document.getElementById("adminMainView").classList.add("hidden");
