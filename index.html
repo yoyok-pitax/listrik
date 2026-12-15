@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tagihan Listrik & Biaya Tambahan Kontrakan - DBU Tahap2</title>
+    <title>Tagihan Listrik & Biaya Tambahan Kontrakan - DBU</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Inter:wght@400;600;700;800&display=swap');
@@ -67,10 +67,26 @@
         </div>
 
         <div id="tContentBox" class="hidden p-5 space-y-4">
+            <!-- KOTAK PERINGATAN TUNGGAKAN BULAN LAIN (JIKA ADA) -->
+            <div id="tArrearsBox" class="hidden bg-rose-50 border-2 border-rose-300 rounded-xl p-3.5 space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <div class="text-xs font-extrabold text-rose-900">⚠️ Terdapat Tunggakan Bulan Lain</div>
+                        <div class="text-[11px] text-rose-700">Mohon selesaikan tagihan bulan sebelumnya yang belum lunas:</div>
+                    </div>
+                    <span id="tArrearsBadge" class="bg-rose-600 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full whitespace-nowrap">0 Bulan</span>
+                </div>
+                <div id="tArrearsList" class="space-y-1.5 text-xs"></div>
+                <div class="flex justify-between items-center pt-2 border-t border-rose-200 text-xs font-extrabold text-rose-950">
+                    <span>Total Keseluruhan (Bulan Ini + Tunggakan)</span>
+                    <span id="tGrandTotalAllMonths" class="text-sm bg-rose-200 px-2 py-0.5 rounded">Rp 0</span>
+                </div>
+            </div>
+
             <!-- STATUS PEMBAYARAN SAAT INI -->
             <div id="tStatusBanner" class="p-3.5 rounded-xl border flex items-center justify-between gap-2">
                 <div>
-                    <div class="text-[11px] font-semibold uppercase tracking-wide opacity-80">Status Pembayaran</div>
+                    <div class="text-[11px] font-semibold uppercase tracking-wide opacity-80">Status Pembayaran Bulan Ini</div>
                     <div id="tStatusText" class="text-base font-extrabold mt-0.5">BELUM BAYAR</div>
                     <div id="tStatusSub" class="text-[11px] mt-0.5 opacity-80"></div>
                 </div>
@@ -79,7 +95,7 @@
 
             <!-- RINCIAN BIAYA -->
             <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-2 text-xs">
-                <div class="font-bold text-slate-700 border-b border-slate-200 pb-1.5 mb-2">Rincian Perhitungan</div>
+                <div class="font-bold text-slate-700 border-b border-slate-200 pb-1.5 mb-2">Rincian Perhitungan (<span id="tBulanDetailLabel">-</span>)</div>
                 <div class="flex justify-between">
                     <span class="text-slate-600">Jumlah Penghuni (<span id="tOrg">0</span> orang × <span id="tPerJiwa">Rp 0</span>)</span>
                     <span id="tListrik" class="font-semibold text-slate-800">Rp 0</span>
@@ -139,7 +155,7 @@
                 <button onclick="closePaymentModal()" class="text-slate-300 hover:text-white text-lg font-bold px-2">✕</button>
             </div>
 
-            <div class="p-4 space-y-3 text-xs">
+            <div class="p-4 space-y-3 text-xs max-h-[82vh] overflow-y-auto">
                 <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5">
                     <div class="flex justify-between">
                         <span class="text-slate-500">Periode Tagihan</span>
@@ -153,6 +169,12 @@
                         <span class="text-slate-500">Status Saat Ini</span>
                         <span id="modalStatusBadge" class="font-bold">-</span>
                     </div>
+                </div>
+
+                <!-- INFO TUNGGAKAN PENGONTRAK INI DI BULAN LAIN -->
+                <div id="modalOtherArrearsBox" class="hidden bg-rose-50 border border-rose-200 rounded-xl p-3 space-y-1.5">
+                    <div class="text-[11px] font-extrabold text-rose-900">⚠️ Tunggakan Bulan Lain Pengontrak Ini:</div>
+                    <div id="modalOtherArrearsList" class="space-y-1 text-[11px] text-rose-800"></div>
                 </div>
 
                 <div id="modalNoteBox" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1">
@@ -181,6 +203,29 @@
     </div>
 
     <!-- ======================================================================= -->
+    <!-- POP-UP / MODAL REKAP SEMUA TUNGGAKAN LINTAS BULAN (ADMIN)               -->
+    <!-- ======================================================================= -->
+    <div id="arrearsRecapModal" class="no-print hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-center justify-center p-3">
+        <div class="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="bg-rose-900 text-white px-4 py-3.5 flex items-center justify-between">
+                <div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-rose-200">Monitoring Pengelola</div>
+                    <h3 class="text-base md:text-lg font-extrabold leading-tight">⚠️ Daftar Tunggakan Semua Bulan</h3>
+                </div>
+                <button onclick="closeArrearsRecapModal()" class="text-rose-200 hover:text-white text-lg font-bold px-2">✕</button>
+            </div>
+
+            <div class="p-4 space-y-3 text-xs max-h-[80vh] overflow-y-auto">
+                <div id="arrearsRecapSummary" class="bg-rose-50 border border-rose-200 rounded-xl p-3 flex items-center justify-between font-bold text-rose-950">
+                    <span>Total Seluruh Tunggakan</span>
+                    <span id="arrearsRecapGrandTotal" class="text-sm bg-rose-200 px-2.5 py-0.5 rounded">Rp 0</span>
+                </div>
+                <div id="arrearsRecapBody" class="space-y-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================================= -->
     <!-- TAMPILAN ADMIN UTAMA                                                    -->
     <!-- ======================================================================= -->
     <div id="adminMainView" class="max-w-[1380px] mx-auto bg-white p-3 md:p-6 rounded-xl shadow-lg print-container">
@@ -189,7 +234,7 @@
         <div class="no-print bg-slate-800 text-white p-3 md:p-4 rounded-lg mb-4 md:mb-6 shadow">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h1 class="text-base md:text-xl font-bold flex items-center gap-2">
+                    <h1 class="text-base md:text-xl font-bold flex items-center gap-2 flex-wrap">
                         ⚡ Tagihan Listrik Kontrakan DBU
                         <span id="cloudStatus" class="text-[10px] md:text-[11px] font-normal bg-slate-700 text-slate-300 border border-slate-600 px-2 py-0.5 rounded-full">
                             ⏳ Memuat...
@@ -198,6 +243,9 @@
                     <p class="text-[11px] md:text-xs text-slate-300 mt-0.5">Terhubung ke Google Sheets & Google Drive</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
+                    <button id="btnArrearsRecap" onclick="openArrearsRecapModal()" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded shadow transition flex items-center gap-1">
+                        ⚠️ Tunggakan (0)
+                    </button>
                     <select id="monthSelect" onchange="handleMonthSelectChange(this.value)" title="Pilih Bulan Tersimpan" class="bg-slate-700 text-white text-xs font-semibold px-2.5 py-1.5 rounded border border-slate-600 focus:outline-none focus:border-emerald-400">
                         <option value="">📅 Riwayat Bulan...</option>
                     </select>
@@ -305,7 +353,7 @@
                         <span id="displayBulan" class="bg-yellow-300 px-2 py-0.5 rounded font-black text-black">Oktober 2026</span>
                     </div>
                     <span class="no-print text-[11px] font-normal text-slate-500">
-                        💡 Simpan ke Sheet dulu sebelum membagikan link tagihan ke pengontrak
+                        💡 Klik tombol <b>Kelola</b> untuk konfirmasi pembayaran atau menyalin link WA
                     </span>
                 </div>
             </div>
@@ -316,7 +364,7 @@
                     <thead>
                         <tr class="bg-emerald-500 text-black font-bold text-center border-b-2 border-black">
                             <th class="border border-black p-1 w-[3%]">No</th>
-                            <th class="border border-black p-1.5 w-[13%]">NAMA</th>
+                            <th class="border border-black p-1.5 w-[14%]">NAMA</th>
                             <th class="border border-black p-1 bg-yellow-300 w-[5%]">JML ORG</th>
                             <th class="border border-black p-1 w-[8%]">LISTRIK</th>
                             <th class="border border-black p-1 w-[6%]">Exsouse</th>
@@ -327,7 +375,7 @@
                             <th class="border border-black p-1 w-[7%] bg-emerald-300">SAMPAH</th>
                             <th class="border border-black p-1 w-[9%]">TOTAL</th>
                             <th class="border border-black p-1 w-[9%]">PEMBULATAN</th>
-                            <th class="border border-black p-1 w-[11%] bg-sky-200 no-print">STATUS & AKSI</th>
+                            <th class="border border-black p-1 w-[10%] bg-sky-200 no-print">STATUS & AKSI</th>
                             <th class="border border-black p-1 w-[26px] no-print">✕</th>
                         </tr>
                     </thead>
@@ -437,6 +485,8 @@
         ];
 
         let tenantData = JSON.parse(JSON.stringify(defaultData));
+        let arrearsByTenant = {};
+        let allArrearsList = [];
         let activeTenantIndex = -1;
         let activeTenantName = "";
         let activeBulanTahun = "";
@@ -556,10 +606,29 @@
             }
         }
 
+        function updateArrearsHeaderButton() {
+            const btn = document.getElementById("btnArrearsRecap");
+            if (!btn) return;
+            const count = allArrearsList.length;
+            const totalRp = allArrearsList.reduce((acc, item) => acc + (item.nominal || 0), 0);
+            btn.innerText = count > 0 ? `⚠️ Tunggakan (${count} • ${formatRupiahFull(totalRp)})` : `✓ Tunggakan (0)`;
+            btn.className = count > 0
+                ? "px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded shadow transition flex items-center gap-1"
+                : "px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-semibold rounded shadow transition flex items-center gap-1";
+        }
+
         function applyPayloadToUI(data) {
             if (Array.isArray(data.availableMonths)) {
                 mergeServerMonths(data.availableMonths);
             }
+            if (data.arrearsMap && typeof data.arrearsMap === "object") {
+                arrearsByTenant = data.arrearsMap;
+            }
+            if (Array.isArray(data.arrearsList)) {
+                allArrearsList = data.arrearsList;
+            }
+            updateArrearsHeaderButton();
+
             const bulanVal = data.bulanTahun || "Oktober 2026";
             syncPeriodPickersFromString(bulanVal);
             document.getElementById("totalBiayaListrikPLN").value = data.totalBiayaListrikPLN || 0;
@@ -590,96 +659,68 @@
             }
         }
 
-        function renderStatusCell(item, index) {
-    if (!item.nama || !item.nama.trim()) {
-        return `<span class="text-[10px] text-slate-400">-</span>`;
-    }
-    const status = item.statusBayar || "belum";
-    let badgeHtml = "";
-
-    if (status === "lunas") {
-        badgeHtml = `<button onclick="openPaymentModal(${index})" class="inline-block bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300 px-1.5 py-0.5 rounded text-[9px] font-bold">✅ LUNAS</button>`;
-    } else if (status === "menunggu") {
-        badgeHtml = `<button onclick="openPaymentModal(${index})" class="inline-block bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 px-1.5 py-0.5 rounded text-[9px] font-extrabold animate-pulse">🕒 CEK BAYAR</button>`;
-    } else {
-        badgeHtml = `<button onclick="openPaymentModal(${index})" class="inline-block bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-1.5 py-0.5 rounded text-[9px] font-semibold">Belum</button>`;
-    }
-
-    const manageBtn = `<button onclick="openPaymentModal(${index})" title="Buka Konfirmasi Pembayaran" class="bg-slate-700 hover:bg-slate-800 text-white px-2 py-0.5 rounded text-[9px] font-semibold">Kelola</button>`;
-
-    return `
-        <div class="flex flex-col items-center gap-1 py-0.5">
-            ${badgeHtml}
-            <div class="flex flex-wrap justify-center gap-1">
-                ${manageBtn}
-            </div>
-        </div>
-    `;
-}
-
-async function loadFromGoogleSheets(bulanOverride = "") {
-    if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.includes("ContohUrlAnda")) {
-        setCloudBadge("⚠️ URL Apps Script belum dipasang", "bg-amber-600/30 text-amber-300 border-amber-500/40");
-        populateMonthDropdown();
-        renderTable();
-        return;
-    }
-
-    const targetBulan = bulanOverride || (isTenantView ? requestedBulan : "");
-    setCloudBadge("⏳ Memuat...", "bg-slate-700 text-slate-300 border-slate-600");
-
-    try {
-        const separator = GAS_WEB_APP_URL.includes("?") ? "&" : "?";
-        const bulanParam = targetBulan ? `&bulan=${encodeURIComponent(targetBulan)}` : "";
-        let res = await fetch(`${GAS_WEB_APP_URL}${separator}mode=read${bulanParam}&_=${Date.now()}`, {
-            method: "GET",
-            redirect: "follow"
-        });
-        let rawText = await res.text();
-        let data = JSON.parse(rawText);
-
-        // Jika bulan spesifik kosong di riwayat tapi ini portal pengontrak, coba ambil data aktif tanpa filter bulan
-        if (isTenantView && targetBulan && (!data || data.status === "empty" || !Array.isArray(data.tenantData))) {
-            res = await fetch(`${GAS_WEB_APP_URL}${separator}mode=read&_=${Date.now()}`, {
-                method: "GET",
-                redirect: "follow"
-            });
-            rawText = await res.text();
-            data = JSON.parse(rawText);
-        }
-
-        if (data && Array.isArray(data.availableMonths)) {
-            mergeServerMonths(data.availableMonths);
-        }
-
-        if (data && data.status !== "empty" && Array.isArray(data.tenantData)) {
-            applyPayloadToUI(data);
-            setCloudBadge(`✓ ${data.bulanTahun || "Tersinkron"}`, "bg-emerald-600/30 text-emerald-300 border-emerald-500/40");
-
-            if (isTenantView) {
-                renderTenantPortal(data);
+        async function loadFromGoogleSheets(bulanOverride = "") {
+            if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.includes("ContohUrlAnda")) {
+                setCloudBadge("⚠️ URL Apps Script belum dipasang", "bg-amber-600/30 text-amber-300 border-amber-500/40");
+                populateMonthDropdown();
+                renderTable();
                 return;
             }
-        } else {
-            setCloudBadge("ℹ️ Data Baru (Kosong)", "bg-blue-600/30 text-blue-300 border-blue-500/40");
-            populateMonthDropdown();
-            if (isTenantView) {
-                showTenantError("Belum ada data tagihan yang disimpan oleh pengelola.");
-                return;
+
+            const targetBulan = bulanOverride || (isTenantView ? requestedBulan : "");
+            setCloudBadge("⏳ Memuat...", "bg-slate-700 text-slate-300 border-slate-600");
+
+            try {
+                const separator = GAS_WEB_APP_URL.includes("?") ? "&" : "?";
+                const bulanParam = targetBulan ? `&bulan=${encodeURIComponent(targetBulan)}` : "";
+                let res = await fetch(`${GAS_WEB_APP_URL}${separator}mode=read${bulanParam}&_=${Date.now()}`, {
+                    method: "GET",
+                    redirect: "follow"
+                });
+                let rawText = await res.text();
+                let data = JSON.parse(rawText);
+
+                if (isTenantView && targetBulan && (!data || data.status === "empty" || !Array.isArray(data.tenantData))) {
+                    res = await fetch(`${GAS_WEB_APP_URL}${separator}mode=read&_=${Date.now()}`, {
+                        method: "GET",
+                        redirect: "follow"
+                    });
+                    rawText = await res.text();
+                    data = JSON.parse(rawText);
+                }
+
+                if (data && Array.isArray(data.availableMonths)) {
+                    mergeServerMonths(data.availableMonths);
+                }
+
+                if (data && data.status !== "empty" && Array.isArray(data.tenantData)) {
+                    applyPayloadToUI(data);
+                    setCloudBadge(`✓ ${data.bulanTahun || "Tersinkron"}`, "bg-emerald-600/30 text-emerald-300 border-emerald-500/40");
+
+                    if (isTenantView) {
+                        renderTenantPortal(data);
+                        return;
+                    }
+                } else {
+                    setCloudBadge("ℹ️ Data Baru (Kosong)", "bg-blue-600/30 text-blue-300 border-blue-500/40");
+                    populateMonthDropdown();
+                    if (isTenantView) {
+                        showTenantError("Belum ada data tagihan yang disimpan oleh pengelola.");
+                        return;
+                    }
+                }
+            } catch (err) {
+                console.error("Gagal memuat:", err);
+                setCloudBadge("❌ Gagal Muat Sheet", "bg-red-600/30 text-red-300 border-red-500/40");
+                populateMonthDropdown();
+                if (isTenantView) {
+                    showTenantError("Gagal memuat data tagihan: " + err.message);
+                    return;
+                }
             }
+            toggleStrukType();
+            renderTable();
         }
-    } catch (err) {
-        console.error("Gagal memuat:", err);
-        setCloudBadge("❌ Gagal Muat Sheet", "bg-red-600/30 text-red-300 border-red-500/40");
-        populateMonthDropdown();
-        if (isTenantView) {
-            showTenantError("Gagal memuat data tagihan: " + err.message);
-            return;
-        }
-    }
-    toggleStrukType();
-    renderTable();
-}
 
         // =========================================================================
         // LOGIKA PORTAL PENGONTRAK (?view=tenant&nama=...)
@@ -689,6 +730,12 @@ async function loadFromGoogleSheets(bulanOverride = "") {
             document.getElementById("tContentBox").classList.add("hidden");
             document.getElementById("tErrorBox").classList.remove("hidden");
             document.getElementById("tErrorMsg").innerText = msg;
+        }
+
+        function switchTenantPortalMonth(targetBulan) {
+            const url = new URL(window.location.href);
+            url.searchParams.set("bulan", targetBulan);
+            window.location.href = url.toString();
         }
 
         function renderTenantPortal(data) {
@@ -726,6 +773,7 @@ async function loadFromGoogleSheets(bulanOverride = "") {
             const totalBulat = pembulatanKeAtasRibuan(subtotal);
 
             document.getElementById("tBulanBadge").innerText = data.bulanTahun || "-";
+            document.getElementById("tBulanDetailLabel").innerText = data.bulanTahun || "-";
             document.getElementById("tNamaJudul").innerText = item.nama;
             document.getElementById("tOrg").innerText = item.org || 0;
             document.getElementById("tPerJiwa").innerText = formatRupiahFull(listrikPerJiwa);
@@ -734,6 +782,39 @@ async function loadFromGoogleSheets(bulanOverride = "") {
             document.getElementById("tSubtotal").innerText = formatRupiahFull(subtotal);
             document.getElementById("tTotalBayar").innerText = formatRupiahFull(totalBulat);
             document.getElementById("tTotalPLN").innerText = formatRupiahFull(totalPLN);
+
+            // Render Daftar Tunggakan Bulan-Bulan Sebelumnya (jika ada)
+            const keyNama = item.nama.trim().toLowerCase();
+            const tenantArrears = (arrearsByTenant[keyNama] || []).filter(
+                a => (a.bulanTahun || "").toLowerCase() !== activeBulanTahun.toLowerCase()
+            );
+
+            const arrearsBox = document.getElementById("tArrearsBox");
+            const arrearsListEl = document.getElementById("tArrearsList");
+            if (tenantArrears.length > 0) {
+                arrearsBox.classList.remove("hidden");
+                document.getElementById("tArrearsBadge").innerText = `${tenantArrears.length} Bulan`;
+                let sumArrears = 0;
+                arrearsListEl.innerHTML = tenantArrears.map(a => {
+                    sumArrears += (a.nominal || 0);
+                    const stLabel = a.statusBayar === "menunggu" ? "🕒 Menunggu" : "Belum Bayar";
+                    return `
+                        <div class="bg-white border border-rose-200 rounded-lg px-2.5 py-2 flex items-center justify-between gap-2">
+                            <div>
+                                <div class="font-bold text-slate-800">${a.bulanTahun}</div>
+                                <div class="text-[10px] text-rose-700">${stLabel} • <b>${formatRupiahFull(a.nominal)}</b></div>
+                            </div>
+                            <button onclick="switchTenantPortalMonth('${a.bulanTahun.replace(/'/g, "\\'")}')" class="bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold px-2.5 py-1 rounded-lg whitespace-nowrap">
+                                Buka Bulan Ini →
+                            </button>
+                        </div>
+                    `;
+                }).join("");
+                const currentUnpaid = (item.statusBayar || "belum") === "lunas" ? 0 : totalBulat;
+                document.getElementById("tGrandTotalAllMonths").innerText = formatRupiahFull(currentUnpaid + sumArrears);
+            } else {
+                arrearsBox.classList.add("hidden");
+            }
 
             const toggleExtraRow = (rowId, valId, val) => {
                 if (val && val > 0) {
@@ -833,7 +914,7 @@ async function loadFromGoogleSheets(bulanOverride = "") {
         }
 
         // =========================================================================
-        // AKSI ADMIN: POP-UP KONFIRMASI, UPDATE STATUS & SALIN LINK WA
+        // AKSI ADMIN: POP-UP KONFIRMASI, REKAP TUNGGAKAN & SALIN LINK WA
         // =========================================================================
         function openPaymentModal(index) {
             const item = tenantData[index];
@@ -860,6 +941,25 @@ async function loadFromGoogleSheets(bulanOverride = "") {
                 badge.innerText = "BELUM BAYAR";
             }
 
+            // Tampilkan tunggakan bulan lain dari pengontrak ini (jika ada)
+            const keyNama = item.nama.trim().toLowerCase();
+            const otherArrears = (arrearsByTenant[keyNama] || []).filter(
+                a => (a.bulanTahun || "").toLowerCase() !== bulanAktif.toLowerCase()
+            );
+            const otherBox = document.getElementById("modalOtherArrearsBox");
+            const otherList = document.getElementById("modalOtherArrearsList");
+            if (otherArrears.length > 0) {
+                otherBox.classList.remove("hidden");
+                otherList.innerHTML = otherArrears.map(a => `
+                    <div class="flex items-center justify-between bg-white border border-rose-200 rounded px-2 py-1">
+                        <span><b>${a.bulanTahun}</b> — ${formatRupiahFull(a.nominal)} (${a.statusBayar === "menunggu" ? "Menunggu" : "Belum"})</span>
+                        <button onclick="jumpToMonthFromModal('${a.bulanTahun.replace(/'/g, "\\'")}')" class="text-rose-700 font-bold underline">Buka</button>
+                    </div>
+                `).join("");
+            } else {
+                otherBox.classList.add("hidden");
+            }
+
             const noteBox = document.getElementById("modalNoteBox");
             if (item.catatanBayar || item.waktuKonfirmasi) {
                 noteBox.classList.remove("hidden");
@@ -875,6 +975,49 @@ async function loadFromGoogleSheets(bulanOverride = "") {
         function closePaymentModal() {
             document.getElementById("paymentModal").classList.add("hidden");
             modalTargetIndex = -1;
+        }
+
+        async function jumpToMonthFromModal(targetBulan) {
+            closePaymentModal();
+            closeArrearsRecapModal();
+            await loadFromGoogleSheets(targetBulan);
+        }
+
+        function openArrearsRecapModal() {
+            const body = document.getElementById("arrearsRecapBody");
+            const totalEl = document.getElementById("arrearsRecapGrandTotal");
+            const totalRp = allArrearsList.reduce((acc, i) => acc + (i.nominal || 0), 0);
+            totalEl.innerText = formatRupiahFull(totalRp);
+
+            if (allArrearsList.length === 0) {
+                body.innerHTML = `<div class="text-center py-6 text-slate-500">🎉 Tidak ada tunggakan di semua bulan yang tersimpan.</div>`;
+            } else {
+                body.innerHTML = allArrearsList.map(a => {
+                    const stBadge = a.statusBayar === "menunggu"
+                        ? `<span class="bg-amber-100 text-amber-800 border border-amber-300 px-1.5 py-0.5 rounded text-[10px] font-bold">🕒 Cek Bayar</span>`
+                        : `<span class="bg-rose-100 text-rose-700 border border-rose-200 px-1.5 py-0.5 rounded text-[10px] font-bold">Belum</span>`;
+                    return `
+                        <div class="border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2 bg-slate-50">
+                            <div>
+                                <div class="font-extrabold text-slate-900 text-xs">${a.nama} <span class="font-normal text-slate-500">(${a.bulanTahun})</span></div>
+                                <div class="mt-0.5 flex items-center gap-2">
+                                    <span class="font-bold text-rose-700">${formatRupiahFull(a.nominal)}</span>
+                                    ${stBadge}
+                                </div>
+                            </div>
+                            <button onclick="jumpToMonthFromModal('${a.bulanTahun.replace(/'/g, "\\'")}')" class="bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg whitespace-nowrap">
+                                Buka Bulan →
+                            </button>
+                        </div>
+                    `;
+                }).join("");
+            }
+
+            document.getElementById("arrearsRecapModal").classList.remove("hidden");
+        }
+
+        function closeArrearsRecapModal() {
+            document.getElementById("arrearsRecapModal").classList.add("hidden");
         }
 
         async function confirmFromModal(newStatus) {
@@ -916,9 +1059,9 @@ async function loadFromGoogleSheets(bulanOverride = "") {
                 });
                 const result = await res.json();
                 if (result.status === "success") {
-                    tenantData = result.tenantData.map(r => ({ statusBayar: "belum", ...r }));
+                    // Muat ulang agar ringkasan tunggakan lintas bulan ikut terbarui
+                    await loadFromGoogleSheets(bulanAktif);
                     setCloudBadge("✓ Status Diperbarui", "bg-emerald-600/30 text-emerald-300 border-emerald-500/40");
-                    renderTable();
                 } else {
                     throw new Error(result.message || "Gagal update status");
                 }
@@ -940,7 +1083,15 @@ async function loadFromGoogleSheets(bulanOverride = "") {
             const bulanQuery = bulan ? `&bulan=${encodeURIComponent(bulan)}` : "";
             const shareUrl = `${baseUrl}?view=tenant&idx=${index}&nama=${encodeURIComponent(item.nama.trim())}${bulanQuery}`;
 
-            const pesanWA = `Halo *${item.nama.trim()}*, berikut rincian tagihan listrik & sampah bulan *${bulan}* sebesar *${pembulatanText}*.\n\nLihat rincian & konfirmasi pembayaran di link berikut:\n${shareUrl}`;
+            const keyNama = item.nama.trim().toLowerCase();
+            const otherArrears = (arrearsByTenant[keyNama] || []).filter(
+                a => (a.bulanTahun || "").toLowerCase() !== bulan.toLowerCase()
+            );
+            const infoTunggakan = otherArrears.length > 0
+                ? `\n⚠️ Catatan: Masih terdapat tunggakan ${otherArrears.length} bulan sebelumnya (${otherArrears.map(a => a.bulanTahun).join(", ")}).`
+                : "";
+
+            const pesanWA = `Halo *${item.nama.trim()}*, berikut rincian tagihan listrik & sampah bulan *${bulan}* sebesar *${pembulatanText}*.${infoTunggakan}\n\nLihat rincian & konfirmasi pembayaran di link berikut:\n${shareUrl}`;
 
             navigator.clipboard.writeText(pesanWA).then(() => {
                 alert(`Pesan & Link tagihan untuk ${item.nama.trim()} (${bulan}) berhasil disalin! Tinggal tempel (Paste) di WhatsApp.`);
@@ -996,16 +1147,10 @@ async function loadFromGoogleSheets(bulanOverride = "") {
                 const result = await response.json();
 
                 if (result.status === "success") {
-                    if (Array.isArray(result.tenantData) && result.tenantData.length > 0) {
-                        tenantData = result.tenantData.map(r => ({ statusBayar: "belum", ...r }));
-                        renderTable();
-                    }
-                    if (result.strukImgSrc) {
-                        document.getElementById("strukImagePreview").src = result.strukImgSrc;
-                    }
                     if (bulanVal) {
                         registerKnownMonth(bulanVal);
                     }
+                    await loadFromGoogleSheets(bulanVal);
                     setCloudBadge("✓ Tersimpan di Sheet", "bg-emerald-600/30 text-emerald-300 border-emerald-500/40");
                     alert("Berhasil! Data & foto struk tersimpan di Google Sheets & Riwayat Bulanan.");
                 } else {
@@ -1026,17 +1171,56 @@ async function loadFromGoogleSheets(bulanOverride = "") {
         function formatStrukRp(n) { return "Rp." + Math.round(n || 0).toLocaleString('id-ID'); }
         function pembulatanKeAtasRibuan(val) { return (!val || val === 0) ? 0 : Math.ceil(val / 1000) * 1000; }
 
-       
+        function renderStatusCell(item, index) {
+            if (!item.nama || !item.nama.trim()) {
+                return `<span class="text-[10px] text-slate-400">-</span>`;
+            }
+            const status = item.statusBayar || "belum";
+            let badgeHtml = "";
+
+            if (status === "lunas") {
+                badgeHtml = `<button onclick="openPaymentModal(${index})" class="inline-block bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300 px-1.5 py-0.5 rounded text-[9px] font-bold">✅ LUNAS</button>`;
+            } else if (status === "menunggu") {
+                badgeHtml = `<button onclick="openPaymentModal(${index})" class="inline-block bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 px-1.5 py-0.5 rounded text-[9px] font-extrabold animate-pulse">🕒 CEK BAYAR</button>`;
+            } else {
+                badgeHtml = `<button onclick="openPaymentModal(${index})" class="inline-block bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-1.5 py-0.5 rounded text-[9px] font-semibold">Belum</button>`;
+            }
+
+            const manageBtn = `<button onclick="openPaymentModal(${index})" title="Buka Konfirmasi Pembayaran" class="bg-slate-700 hover:bg-slate-800 text-white px-2 py-0.5 rounded text-[9px] font-semibold">Kelola</button>`;
+
+            return `
+                <div class="flex flex-col items-center gap-1 py-0.5">
+                    ${badgeHtml}
+                    <div class="flex flex-wrap justify-center gap-1">
+                        ${manageBtn}
+                    </div>
+                </div>
+            `;
+        }
 
         function renderTable() {
             const tbody = document.getElementById("tableBody");
+            const bulanAktif = (document.getElementById("bulanTahun")?.value || "").trim().toLowerCase();
             tbody.innerHTML = "";
+
             tenantData.forEach((item, index) => {
+                const keyNama = (item.nama || "").trim().toLowerCase();
+                const otherArrears = keyNama
+                    ? (arrearsByTenant[keyNama] || []).filter(a => (a.bulanTahun || "").toLowerCase() !== bulanAktif)
+                    : [];
+                const totalOtherRp = otherArrears.reduce((acc, a) => acc + (a.nominal || 0), 0);
+                const arrearTagHtml = otherArrears.length > 0
+                    ? `<div class="no-print mt-0.5"><button onclick="openPaymentModal(${index})" class="text-[9px] font-bold bg-rose-100 text-rose-800 border border-rose-300 px-1 rounded">⚠️ Tunggak ${otherArrears.length} bln (${formatRupiahFull(totalOtherRp)})</button></div>`
+                    : "";
+
                 const tr = document.createElement("tr");
                 tr.className = "hover:bg-slate-50 transition border-b border-black text-center";
                 tr.innerHTML = `
                     <td class="border border-black p-0.5 font-semibold text-[10px] md:text-xs">${index + 1}</td>
-                    <td class="border border-black p-0.5 text-left"><input type="text" value="${item.nama}" oninput="updateRowData(${index}, 'nama', this.value)" class="w-full bg-transparent px-1 font-semibold text-[11px] md:text-xs focus:bg-yellow-100 focus:outline-none"></td>
+                    <td class="border border-black p-0.5 text-left">
+                        <input type="text" value="${item.nama}" oninput="updateRowData(${index}, 'nama', this.value)" class="w-full bg-transparent px-1 font-semibold text-[11px] md:text-xs focus:bg-yellow-100 focus:outline-none">
+                        ${arrearTagHtml}
+                    </td>
                     <td class="border border-black p-0.5 bg-yellow-100"><input type="number" min="0" value="${item.org || ''}" oninput="updateRowData(${index}, 'org', parseInt(this.value)||0)" class="w-full bg-transparent text-center font-bold text-[11px] md:text-xs focus:outline-none"></td>
                     <td class="border border-black p-0.5 font-semibold text-right text-[10px] md:text-xs whitespace-nowrap" id="listrik_${index}">Rp 0</td>
                     <td class="border border-black p-0.5 text-right"><input type="number" value="${item.exsouse || ''}" placeholder="0" oninput="updateRowData(${index}, 'exsouse', parseFloat(this.value)||0)" class="w-full bg-transparent text-right text-[10px] md:text-xs focus:bg-yellow-100 focus:outline-none"></td>
