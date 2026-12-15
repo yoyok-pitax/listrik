@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tagihan Listrik & Biaya Tambahan Kontrakan - DBU - New</title>
+    <title>Tagihan Listrik & Biaya Tambahan Kontrakan - DBU Tahap2</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Inter:wght@400;600;700;800&display=swap');
@@ -123,6 +123,60 @@
                     <p id="tStrukEmpty" class="text-[11px] text-slate-400 py-3">Lampiran struk PLN belum diunggah pengelola.</p>
                 </div>
             </details>
+        </div>
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- POP-UP / MODAL KONFIRMASI PEMBAYARAN ADMIN (NYAMAN DI HP)               -->
+    <!-- ======================================================================= -->
+    <div id="paymentModal" class="no-print hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[1px] flex items-center justify-center p-3">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="bg-slate-900 text-white px-4 py-3.5 flex items-center justify-between">
+                <div>
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Konfirmasi Pembayaran</div>
+                    <h3 id="modalNama" class="text-lg font-extrabold leading-tight">-</h3>
+                </div>
+                <button onclick="closePaymentModal()" class="text-slate-300 hover:text-white text-lg font-bold px-2">✕</button>
+            </div>
+
+            <div class="p-4 space-y-3 text-xs">
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5">
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Periode Tagihan</span>
+                        <span id="modalBulan" class="font-bold text-slate-800">-</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-500">Total Tagihan (Bulat)</span>
+                        <span id="modalNominal" class="text-sm font-extrabold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">Rp 0</span>
+                    </div>
+                    <div class="flex justify-between items-center pt-1 border-t border-slate-200">
+                        <span class="text-slate-500">Status Saat Ini</span>
+                        <span id="modalStatusBadge" class="font-bold">-</span>
+                    </div>
+                </div>
+
+                <div id="modalNoteBox" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1">
+                    <div class="text-[11px] font-bold text-amber-900">Catatan dari Pengontrak</div>
+                    <div id="modalCatatanText" class="text-xs text-amber-950 font-medium">-</div>
+                    <div id="modalWaktuKonfirmasi" class="text-[10px] text-amber-700"></div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button onclick="confirmFromModal('lunas')" class="col-span-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-3 rounded-xl shadow transition">
+                        ✅ Terima & Tandai LUNAS
+                    </button>
+                    <button onclick="confirmFromModal('menunggu')" class="bg-amber-500 hover:bg-amber-600 text-white font-bold py-2 px-3 rounded-xl transition">
+                        🕒 Menunggu
+                    </button>
+                    <button onclick="confirmFromModal('belum')" class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold py-2 px-3 rounded-xl transition">
+                        ↩️ Reset Belum Bayar
+                    </button>
+                </div>
+
+                <button onclick="copyShareFromModal()" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-2 px-3 rounded-xl transition">
+                    🔗 Salin Pesan & Link Tagihan WA
+                </button>
+            </div>
         </div>
     </div>
 
@@ -386,6 +440,7 @@
         let activeTenantIndex = -1;
         let activeTenantName = "";
         let activeBulanTahun = "";
+        let modalTargetIndex = -1;
 
         const urlParams = new URLSearchParams(window.location.search);
         const isTenantView = urlParams.get("view") === "tenant";
@@ -400,15 +455,31 @@
             }
         }
 
+        function saveKnownMonthsList(list) {
+            localStorage.setItem(MONTH_LIST_STORAGE_KEY, JSON.stringify(list));
+        }
+
         function registerKnownMonth(bulanStr) {
             const clean = (bulanStr || "").trim();
             if (!clean) return;
             const list = getKnownMonths();
             if (!list.some(m => m.toLowerCase() === clean.toLowerCase())) {
                 list.unshift(clean);
-                localStorage.setItem(MONTH_LIST_STORAGE_KEY, JSON.stringify(list));
+                saveKnownMonthsList(list);
             }
             populateMonthDropdown(clean);
+        }
+
+        function mergeServerMonths(serverMonths) {
+            if (!Array.isArray(serverMonths) || serverMonths.length === 0) return;
+            const list = getKnownMonths();
+            serverMonths.forEach(m => {
+                const clean = (m || "").toString().trim();
+                if (clean && !list.some(item => item.toLowerCase() === clean.toLowerCase())) {
+                    list.push(clean);
+                }
+            });
+            saveKnownMonthsList(list);
         }
 
         function populateMonthDropdown(selectedBulan) {
@@ -456,7 +527,6 @@
             document.getElementById("bulanTahun").value = gabungan;
             document.getElementById("displayBulan").innerText = gabungan;
 
-            // Jika bulan ini sudah tercatat di riwayat, muat datanya; jika belum, reset status ke 'belum'
             const known = getKnownMonths().some(m => m.toLowerCase() === gabungan.toLowerCase());
             if (known && GAS_WEB_APP_URL && !GAS_WEB_APP_URL.includes("ContohUrlAnda")) {
                 await loadFromGoogleSheets(gabungan);
@@ -487,6 +557,9 @@
         }
 
         function applyPayloadToUI(data) {
+            if (Array.isArray(data.availableMonths)) {
+                mergeServerMonths(data.availableMonths);
+            }
             const bulanVal = data.bulanTahun || "Oktober 2026";
             syncPeriodPickersFromString(bulanVal);
             document.getElementById("totalBiayaListrikPLN").value = data.totalBiayaListrikPLN || 0;
@@ -537,6 +610,10 @@
                 });
                 const rawText = await res.text();
                 const data = JSON.parse(rawText);
+
+                if (data && Array.isArray(data.availableMonths)) {
+                    mergeServerMonths(data.availableMonths);
+                }
 
                 if (data && data.status !== "empty" && Array.isArray(data.tenantData)) {
                     applyPayloadToUI(data);
@@ -719,15 +796,74 @@
         }
 
         // =========================================================================
-        // AKSI ADMIN: UPDATE STATUS BAYAR & SALIN LINK WA
+        // AKSI ADMIN: POP-UP KONFIRMASI, UPDATE STATUS & SALIN LINK WA
         // =========================================================================
-        async function adminUpdatePaymentStatus(index, newStatus) {
+        function openPaymentModal(index) {
+            const item = tenantData[index];
+            if (!item || !item.nama || !item.nama.trim()) return;
+            modalTargetIndex = index;
+
+            const bulanAktif = document.getElementById("bulanTahun").value.trim() || "-";
+            const nominalText = document.getElementById(`pembulatan_${index}`)?.innerText || "Rp 0";
+            const status = item.statusBayar || "belum";
+
+            document.getElementById("modalNama").innerText = item.nama.trim();
+            document.getElementById("modalBulan").innerText = bulanAktif;
+            document.getElementById("modalNominal").innerText = nominalText;
+
+            const badge = document.getElementById("modalStatusBadge");
+            if (status === "lunas") {
+                badge.className = "bg-emerald-100 text-emerald-800 border border-emerald-300 px-2 py-0.5 rounded text-[11px] font-bold";
+                badge.innerText = "✅ LUNAS";
+            } else if (status === "menunggu") {
+                badge.className = "bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded text-[11px] font-bold";
+                badge.innerText = "🕒 MENUNGGU KONFIRMASI";
+            } else {
+                badge.className = "bg-rose-100 text-rose-800 border border-rose-200 px-2 py-0.5 rounded text-[11px] font-bold";
+                badge.innerText = "BELUM BAYAR";
+            }
+
+            const noteBox = document.getElementById("modalNoteBox");
+            if (item.catatanBayar || item.waktuKonfirmasi) {
+                noteBox.classList.remove("hidden");
+                document.getElementById("modalCatatanText").innerText = item.catatanBayar || "(Tidak ada catatan)";
+                document.getElementById("modalWaktuKonfirmasi").innerText = item.waktuKonfirmasi ? `Dikonfirmasi: ${item.waktuKonfirmasi}` : "";
+            } else {
+                noteBox.classList.add("hidden");
+            }
+
+            document.getElementById("paymentModal").classList.remove("hidden");
+        }
+
+        function closePaymentModal() {
+            document.getElementById("paymentModal").classList.add("hidden");
+            modalTargetIndex = -1;
+        }
+
+        async function confirmFromModal(newStatus) {
+            if (modalTargetIndex < 0) return;
+            const idx = modalTargetIndex;
+            closePaymentModal();
+            await adminUpdatePaymentStatus(idx, newStatus, true);
+        }
+
+        function copyShareFromModal() {
+            if (modalTargetIndex < 0) return;
+            copyTenantShareLink(modalTargetIndex);
+        }
+
+        async function adminUpdatePaymentStatus(index, newStatus, skipConfirm = false) {
             const item = tenantData[index];
             if (!item || !item.nama) return;
 
             const bulanAktif = document.getElementById("bulanTahun").value.trim();
-            const label = newStatus === "lunas" ? `tandai LUNAS untuk ${item.nama}` : `reset status pembayaran ${item.nama}`;
-            if (!confirm(`Yakin ingin ${label} (${bulanAktif || "bulan ini"})?`)) return;
+            const label = newStatus === "lunas"
+                ? `tandai LUNAS untuk ${item.nama}`
+                : newStatus === "menunggu"
+                    ? `tandai MENUNGGU untuk ${item.nama}`
+                    : `reset status pembayaran ${item.nama}`;
+
+            if (!skipConfirm && !confirm(`Yakin ingin ${label} (${bulanAktif || "bulan ini"})?`)) return;
 
             setCloudBadge("⏳ Mengupdate status...", "bg-amber-600/30 text-amber-300 border-amber-500/40");
             try {
@@ -859,31 +995,24 @@
             }
             const status = item.statusBayar || "belum";
             let badgeHtml = "";
-            let actionHtml = "";
 
             if (status === "lunas") {
-                badgeHtml = `<span class="inline-block bg-emerald-100 text-emerald-800 border border-emerald-300 px-1.5 py-0.5 rounded text-[9px] font-bold">✅ LUNAS</span>`;
-                actionHtml = `<button onclick="adminUpdatePaymentStatus(${index}, 'belum')" title="Reset ke Belum Bayar" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-1.5 py-0.5 rounded text-[9px] font-semibold">Reset</button>`;
+                badgeHtml = `<button onclick="openPaymentModal(${index})" class="inline-block bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300 px-1.5 py-0.5 rounded text-[9px] font-bold">✅ LUNAS</button>`;
             } else if (status === "menunggu") {
-                const noteTitle = item.catatanBayar ? `Catatan: ${item.catatanBayar}` : "Menunggu konfirmasi admin";
-                badgeHtml = `<span title="${noteTitle}" class="inline-block bg-amber-100 text-amber-800 border border-amber-300 px-1.5 py-0.5 rounded text-[9px] font-bold cursor-help">🕒 CEK BAYAR</span>`;
-                actionHtml = `
-                    <button onclick="adminUpdatePaymentStatus(${index}, 'lunas')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-1.5 py-0.5 rounded text-[9px] font-bold">Terima</button>
-                    <button onclick="adminUpdatePaymentStatus(${index}, 'belum')" title="Tolak / Reset" class="bg-rose-100 hover:bg-rose-200 text-rose-700 px-1 py-0.5 rounded text-[9px] font-bold">✕</button>
-                `;
+                badgeHtml = `<button onclick="openPaymentModal(${index})" class="inline-block bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 px-1.5 py-0.5 rounded text-[9px] font-extrabold animate-pulse">🕒 CEK BAYAR</button>`;
             } else {
-                badgeHtml = `<span class="inline-block bg-rose-50 text-rose-700 border border-rose-200 px-1.5 py-0.5 rounded text-[9px] font-semibold">Belum</span>`;
-                actionHtml = `<button onclick="adminUpdatePaymentStatus(${index}, 'lunas')" title="Tandai Lunas Langsung" class="bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-300 px-1.5 py-0.5 rounded text-[9px] font-semibold">Lunas</button>`;
+                badgeHtml = `<button onclick="openPaymentModal(${index})" class="inline-block bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-1.5 py-0.5 rounded text-[9px] font-semibold">Belum</button>`;
             }
 
             const shareBtn = `<button onclick="copyTenantShareLink(${index})" title="Salin Pesan & Link WA" class="bg-sky-600 hover:bg-sky-700 text-white px-1.5 py-0.5 rounded text-[9px] font-semibold">🔗 WA</button>`;
+            const manageBtn = `<button onclick="openPaymentModal(${index})" title="Buka Konfirmasi Pembayaran" class="bg-slate-700 hover:bg-slate-800 text-white px-1.5 py-0.5 rounded text-[9px] font-semibold">Kelola</button>`;
 
             return `
                 <div class="flex flex-col items-center gap-1 py-0.5">
                     ${badgeHtml}
                     <div class="flex flex-wrap justify-center gap-1">
                         ${shareBtn}
-                        ${actionHtml}
+                        ${manageBtn}
                     </div>
                 </div>
             `;
