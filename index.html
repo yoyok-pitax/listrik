@@ -1240,13 +1240,47 @@
         }
 
         function updateRowData(index, field, value) {
-            tenantData[index][field] = value;
-            if (field === "nama") {
-                renderTable();
-                return;
+    tenantData[index][field] = value;
+    if (field === "nama") {
+        refreshRowArrearAndAction(index);
+        return;
+    }
+    calculateAll();
+}
+
+function refreshRowArrearAndAction(index) {
+    const tbody = document.getElementById("tableBody");
+    const tr = tbody?.children?.[index];
+    if (!tr) return;
+
+    const item = tenantData[index];
+    const bulanAktif = (document.getElementById("bulanTahun")?.value || "").trim().toLowerCase();
+    const keyNama = (item.nama || "").trim().toLowerCase();
+    const otherArrears = keyNama
+        ? (arrearsByTenant[keyNama] || []).filter(a => (a.bulanTahun || "").toLowerCase() !== bulanAktif)
+        : [];
+    const totalOtherRp = otherArrears.reduce((acc, a) => acc + (a.nominal || 0), 0);
+
+    const namaCell = tr.children[1];
+    if (namaCell) {
+        let arrearBtn = namaCell.querySelector(".arrear-badge-wrap");
+        if (otherArrears.length > 0) {
+            if (!arrearBtn) {
+                arrearBtn = document.createElement("div");
+                arrearBtn.className = "arrear-badge-wrap no-print mt-0.5";
+                namaCell.appendChild(arrearBtn);
             }
-            calculateAll();
+            arrearBtn.innerHTML = `<button type="button" onclick="openPaymentModal(${index})" class="text-[9px] font-bold bg-rose-100 text-rose-800 border border-rose-300 px-1 rounded">⚠️ Tunggak ${otherArrears.length} bln (${formatRupiahFull(totalOtherRp)})</button>`;
+        } else if (arrearBtn) {
+            arrearBtn.remove();
         }
+    }
+
+    const actionCell = tr.children[12];
+    if (actionCell) {
+        actionCell.innerHTML = renderStatusCell(item, index);
+    }
+}
 
         function addNewRow() {
             const defaultSampah = parseFloat(document.getElementById("biayaSampahPerKamar").value) || 0;
